@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Kavşak Akışı: terminal",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pilot.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "Kavşak Akışı: SUMO penceresi",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/pilot.py",
+      "args": ["--gui"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

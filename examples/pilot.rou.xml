@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<routes>
+    <!-- Rudower Chaussee: iki yön ve seçili yan yol girişleri. Talep temsili. -->
+    <route id="giden" edges="143308542#6 143308542#7 143308542#8 143308542#11 143308542#13 143308542#14 143308542#15 143308542#16 143308552#1 143308549#1"/>
+    <route id="donen" edges="670062912#1 81639675#1 670062909#1 670062908#1 670062907#1 670062907#2 670062907#3 670062907#4 670062907#5 670062907#6 143308546#3 143308546#5"/>
+    <route id="newton" edges="-52081075#2 -142575674#5"/>
+    <route id="damm" edges="-31050360#2 143308552#1 143308549#1"/>
+    <route id="studio" edges="318210361#1 670062909#1 670062908#1 670062907#1 670062907#2 670062907#3 670062907#4 670062907#5 670062907#6 143308546#3 143308546#5"/>
+
+    <vehicle id="izci" route="giden" depart="0" departLane="best" color="0,1,0"/>
+    <flow id="dogu" route="giden" begin="3" end="181" period="8" departLane="best"/>
+    <flow id="bati" route="donen" begin="4" end="181" period="10" departLane="best"/>
+    <flow id="yan1" route="newton" begin="7" end="181" period="18" departLane="best"/>
+    <flow id="yan2" route="damm" begin="8" end="181" period="22" departLane="best"/>
+    <flow id="yan3" route="studio" begin="9" end="181" period="24" departLane="best"/>
+</routes>

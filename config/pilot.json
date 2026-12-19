@@ -1,0 +1,13 @@
+{
+  "network": "tools/game/DRT/osm.net.xml",
+  "routes": "examples/pilot.rou.xml",
+  "seconds": 300,
+  "seed": 101,
+  "print_every": 30,
+  "view_bounds": [1270, 552, 1860, 1090],
+  "signals": {
+    "K1": "GS_cluster_1704693650_1866350919_38920778_671564358",
+    "K2": "joinedS_1",
+    "K3": "joinedS_0"
+  }
+}
