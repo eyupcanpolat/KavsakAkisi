@@ -3,6 +3,9 @@ import argparse
 import csv
 import json
 import os
+import math
+import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import sumo
@@ -60,7 +63,7 @@ def record_lanes(writer, second, junction, lanes, previous):
         previous[lane] = current
 
 
-def observe(config, output, gui=False):
+def observe(config, output, gui=False, stream=None, rate=None, on_window=None):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
@@ -75,7 +78,7 @@ def observe(config, output, gui=False):
             raise ValueError(f"{name}: otomobil şeridi bulunamadı.")
 
     event = config.get("demand", {}).get("incident")
-    closure = LaneClosure(event, output.parent, gui) if event else None
+    closure = LaneClosure(event, output.parent, gui, stream) if event else None
     arrived = departed = teleports = 0
     trace = {}
     previous = {}
@@ -88,6 +91,7 @@ def observe(config, output, gui=False):
         rows = csv.writer(file)
         rows.writerow(["time_s", "junction", "plan", "phase", "vehicles", "halted",
                        "signal_id", "mean_speed_m_s", "waiting_s", "occupancy_pct"])
+        started = time.monotonic()
         for step in range(config["seconds"]):
             if closure:
                 closure.update(step)
@@ -106,7 +110,16 @@ def observe(config, output, gui=False):
                 phase = traci.trafficlight.getPhase(signal)
                 rows.writerow([second, name, plan, phase, len(cars), halted,
                                signal, speed, waiting, occupancy])
+                if stream:
+                    stream.publish(second, name, signal, plan, phase,
+                                   traci.trafficlight.getRedYellowGreenState(signal),
+                                   (cars, halted, speed, waiting, occupancy), lanes[name],
+                                   bool(closure and closure.active))
                 queues.append(f"{name}: {halted}")
+            if stream and on_window:
+                stream.window_boundary(second, on_window)
+            if rate:
+                time.sleep(max(0, started + second / rate - time.monotonic()))
             if second % config["print_every"] == 0:
                 print(f"{second:3d} sn | Duran araçlar | " + " | ".join(queues))
     if closure and closure.active:
@@ -114,7 +127,7 @@ def observe(config, output, gui=False):
     return trace, arrived, departed, teleports
 
 
-def run(config, folder, gui=False):
+def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None):
     folder.mkdir(parents=True, exist_ok=True)
     binary = "sumo-gui" if gui else "sumo"
     if os.name == "nt":
@@ -133,13 +146,19 @@ def run(config, folder, gui=False):
                     str(folder / "emissions.xml"), "--emission-output.attributes", "speed,eclass,CO2",
                     "--emission-output.precision", "6"]
     if gui:
-        command += ["--start", "--delay", "100", "--quit-on-end"]
+        command += ["--start", "--delay", "0" if rate else "100", "--quit-on-end"]
     traci.start(command)
     try:
         if gui:
             view = traci.gui.getIDList()[0]
             traci.gui.setBoundary(view, *config["view_bounds"])
-        trace, arrived, departed, teleports = observe(config, folder / "junctions.csv", gui)
+        connection = nullcontext()
+        if kafka:
+            from streaming.producer import session
+            connection = session(folder, scenario or "pilot", config)
+        with connection as stream:
+            trace, arrived, departed, teleports = observe(
+                config, folder / "junctions.csv", gui, stream, rate, on_window)
     finally:
         traci.close()
     if "planned" in config:
@@ -150,12 +169,16 @@ def run(config, folder, gui=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gui", action="store_true", help="SUMO penceresini göster")
+    parser.add_argument("--kafka", action="store_true", help="TraCI ölçümlerini Kafka'ya aktar")
+    parser.add_argument("--speed", type=float, help="Gerçek saniyede hedef simülasyon saniyesi")
     scenarios = {p.stem: p for p in (ROOT / "config/scenarios").glob("*.json")}
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--scenario", choices=sorted(scenarios))
     mode.add_argument("--replay", type=Path, help="Önceki deney klasörünü yeniden çalıştır")
     parser.add_argument("--seed", type=int, help="Rastgele tohum")
     args = parser.parse_args()
+    if args.speed is not None and (not math.isfinite(args.speed) or args.speed <= 0):
+        parser.error("Hız pozitif ve sonlu olmalı.")
     settings = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
     folder = ROOT / "outputs"
     if args.seed is not None:
@@ -168,7 +191,8 @@ if __name__ == "__main__":
         settings, folder = prepare_scenario(settings, scenarios[args.scenario], folder)
     elif args.replay:
         settings, folder = replay(args.replay)
-    visits, total = run(settings, folder, args.gui)
+    scenario = args.scenario or (args.replay.resolve().parents[1].name if args.replay else "pilot")
+    visits, total = run(settings, folder, args.gui, kafka=args.kafka, scenario=scenario, rate=args.speed)
     if args.scenario or args.replay:
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         print(f"Planlanan: {summary['planned']} | Giren: {summary['departed']} | "

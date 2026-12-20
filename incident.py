@@ -5,7 +5,8 @@ import traci
 
 
 class LaneClosure:
-    def __init__(self, event, folder, gui):
+    def __init__(self, event, folder, gui, stream=None):
+        self.stream = stream
         self.event = event
         self.lane = event["lane"]
         self.gui = gui
@@ -48,6 +49,8 @@ class LaneClosure:
                     " ".join(sorted(before)), " ".join(sorted(target)),
                     " ".join(sorted(actual)) if actual is not None else "", applied, actual == target])
         self.active = closing
+        if self.stream:
+            self.stream.event("lane_closed" if closing else "lane_opened", second, self.lane)
         for car in traci.vehicle.getIDList():
             if self.edge in traci.vehicle.getRoute(car):
                 traci.vehicle.updateBestLanes(car)

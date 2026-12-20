@@ -8,5 +8,11 @@ __pycache__/
 !.vscode/settings.json
 .idea/
 outputs/
+checkpoints/
+spark-warehouse/
+*.log
+*.sqlite*
+.env.*
+!.env.example
 .DS_Store
 Thumbs.db

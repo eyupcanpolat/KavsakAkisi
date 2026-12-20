@@ -1,0 +1,13 @@
+**
+!requirements*.txt
+!*.py
+!streaming/
+!streaming/*.py
+!spark/
+!spark/*.py
+!config/
+!config/*.json
+!config/scenarios/
+!config/scenarios/*.json
+!examples/
+!examples/*.xml

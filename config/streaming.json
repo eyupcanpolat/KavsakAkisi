@@ -1,0 +1,20 @@
+{
+  "broker": "localhost:9092",
+  "topics": {
+    "raw": "traffic.raw",
+    "metrics": "traffic.metrics",
+    "control": "traffic.control",
+    "events": "traffic.events",
+    "dlq": "traffic.dlq"
+  },
+  "partitions": 3,
+  "retention_ms": 86400000,
+  "window_seconds": 10,
+  "trigger_seconds": 2,
+  "batch_limit": 6000,
+  "approaches": {
+    "K1": {"143308542#8": "main_forward", "670062907#6": "main_reverse", "-52081075#2": "newton", "142575674#3": "leibniz"},
+    "K2": {"143308542#16": "main_forward", "670062908#1": "main_reverse", "-31050360#2": "damm"},
+    "K3": {"143308552#1": "main_forward", "81639675#1": "main_reverse", "670062909#1": "main_reverse_exit", "318210361#1": "studio"}
+  }
+}
