@@ -12,6 +12,15 @@ def validate_demand(demand, definitions):
     clearance = demand.get("clearance_seconds")
     if type(seconds) is not int or seconds <= 0 or type(clearance) is not int or clearance < 0:
         raise ValueError("Talep süresi pozitif, boşalma süresi negatif olmayan tam sayı olmalı.")
+    if "incident" in demand:
+        event = demand["incident"]
+        if not isinstance(event, dict) or event.get("type") != "lane_closure":
+            raise ValueError("Geçersiz olay türü.")
+        if not isinstance(event.get("lane"), str) or not event["lane"].strip():
+            raise ValueError("Olay için şerit kimliği gerekli.")
+        start, end = event.get("start"), event.get("end")
+        if type(start) is not int or type(end) is not int or not 0 <= start < end <= seconds:
+            raise ValueError("Olay aralığı talep süresi içinde olmalı.")
     rates = demand.get("vehicles_per_hour")
     if not isinstance(rates, dict) or not rates:
         raise ValueError("Temel talep eksik.")

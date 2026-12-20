@@ -12,6 +12,7 @@ import traci
 from traci import constants as tc
 
 from scenario import prepare_scenario, replay
+from incident import LaneClosure
 
 ROOT = Path(__file__).resolve().parent
 SUMO_DIR = Path(sumo.SUMO_HOME)
@@ -52,7 +53,15 @@ def measure(lanes):
     return cars, halted, speed, waiting, 100 * occupancy_sum / sum(lanes.values())
 
 
-def observe(config, output):
+def record_lanes(writer, second, junction, lanes, previous):
+    for lane in lanes:
+        current = set(traci.lane.getSubscriptionResults(lane)[tc.LAST_STEP_VEHICLE_ID_LIST])
+        entered = current - previous.get(lane, set())
+        writer.writerow([second, junction, lane, len(current), len(entered), " ".join(sorted(entered))])
+        previous[lane] = current
+
+
+def observe(config, output, gui=False):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
@@ -66,13 +75,23 @@ def observe(config, output):
         if not lanes[name]:
             raise ValueError(f"{name}: otomobil şeridi bulunamadı.")
 
+    event = config.get("demand", {}).get("incident")
+    closure = LaneClosure(event, output.parent, gui) if event else None
     arrived = departed = teleports = 0
     trace = {}
-    with output.open("w", newline="", encoding="utf-8") as file:
+    previous = {}
+    with (
+        output.open("w", newline="", encoding="utf-8") as file,
+        (output.parent / "lanes.csv").open("w", newline="", encoding="utf-8") as lane_file,
+    ):
+        lane_rows = csv.writer(lane_file)
+        lane_rows.writerow(["time_s", "junction", "lane", "vehicles", "entries", "entered_ids"])
         rows = csv.writer(file)
         rows.writerow(["time_s", "junction", "plan", "phase", "vehicles", "halted",
                        "signal_id", "mean_speed_m_s", "waiting_s", "occupancy_pct"])
-        for _ in range(config["seconds"]):
+        for step in range(config["seconds"]):
+            if closure:
+                closure.update(step)
             traci.simulationStep()
             second = int(traci.simulation.getTime())
             arrived += traci.simulation.getArrivedNumber()
@@ -80,6 +99,7 @@ def observe(config, output):
             teleports += traci.simulation.getStartingTeleportNumber()
             queues = []
             for name, signal in signals.items():
+                record_lanes(lane_rows, second, name, lanes[name], previous)
                 cars, halted, speed, waiting, occupancy = measure(lanes[name])
                 if "izci" in cars:
                     trace.setdefault(name, second)
@@ -90,6 +110,8 @@ def observe(config, output):
                 queues.append(f"{name}: {halted}")
             if second % config["print_every"] == 0:
                 print(f"{second:3d} sn | Duran araçlar | " + " | ".join(queues))
+    if closure and closure.active:
+        closure.update(config["seconds"])
     return trace, arrived, departed, teleports
 
 
@@ -134,7 +156,7 @@ def run(config, folder, gui=False):
         if gui:
             view = traci.gui.getIDList()[0]
             traci.gui.setBoundary(view, *config["view_bounds"])
-        trace, arrived, departed, teleports = observe(config, folder / "junctions.csv")
+        trace, arrived, departed, teleports = observe(config, folder / "junctions.csv", gui)
     finally:
         traci.close()
     if "planned" in config:

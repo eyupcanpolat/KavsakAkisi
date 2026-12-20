@@ -104,9 +104,81 @@ Bir saniyelik adımların sonundaki kayıtlar kullanılır. Örneğin 270–630 
 
 Yoğunluk döneminde ortalama duran araç sayısı %81,2 arttı ve hız %8,7 düştü. En büyük mutlak artış K3'te görüldü (7,37 → 12,25). Bu nedenle 840 hedefi korundu. Toparlanma döneminin tamamında hız düşük kaldı. Son çevrimde ortalama duran araç sayısı S1'e yaklaştı. Üç tohumla yapılan bu karşılaştırma sentetik bir yük deneyiyle sınırlıdır.
 
+## S3 geçici şerit kapanması
+
+Bir yol çalışmasının etkisini incelemek için K2'den K3'e giden Rudower Chaussee kesiminde otomobil girişini bir şeritle sınırlıyoruz. Ağ, sinyal programları ve başlangıç koşulları S1 ile aynıdır. Aynı tohumda 200 aracın kimlikleri, özellikleri, rotaları ve planlanan kalkışları korunur. Olay sentetiktir.
+
+`config/scenarios/S3.json` S1'in temel talebi ve sürelerine şu alanı ekler.
+
+```json
+"incident": {
+  "type": "lane_closure",
+  "lane": "143308552#1_1",
+  "start": 270,
+  "end": 630
+}
+```
+
+| Saniye | Durum |
+| --- | --- |
+| 0–270 | Normal trafik |
+| 270–630 | K3 yaklaşımında sağ otomobil şeridine yeni otomobil girişi kapalı |
+| 630–900 | İlk izinler geri yüklenir, normal talep sürer |
+| 900–1200 | Yeni kalkış planlanmaz, ağ boşalır |
+
+### Yol kesimi ve uygulama
+
+SUMO ağında incelenen ana yaklaşım kesimlerinde `_0` yaya şerididir. `_1` ve `_2` otomobillere açıktır. Şerit kimliği edge kimliğine bu son ekler eklenerek oluşur.
+
+| Yaklaşım | Edge | Uzunluk | Düz devam edilen edge |
+| --- | --- | ---: | --- |
+| K1 giden | 143308542#8 | 131,86 m | 143308542#11 |
+| K2 giden | 143308542#16 | 23,60 m | 143308552#1 |
+| K3 giden | 143308552#1 | 81,57 m | 143308549#1 |
+| K3 dönen | 81639675#1 | 24,63 m | 670062909#1 |
+| K2 dönen | 670062908#1 | 60,91 m | 670062907#1 |
+| K1 dönen | 670062907#6 | 93,99 m | 143308546#3 |
+
+K3 yaklaşımı, K2 giden yaklaşımından daha uzun ve iki otomobil şeridinden de düz devam edilebiliyor. K2'den gelen araçlar kapanmadan önce açık şeride yönelmek zorunda. Damm rotası yalnızca `143308552#1_2` şeridine bağlandığı için bu şerit açık tutulur.
+
+`incident.py` olay başlangıcında TraCI `lane.setDisallowed` ile özgün yasaklı sınıflara `passenger` ekler. Olay sonunda kaydedilen ilk listeyi geri yükler. İki değişiklik de `lane.getDisallowed` ile doğrulanır. İlgili araçların şerit tercihleri `vehicle.updateBestLanes` ile güncellenir. Şeritteki araçlar SUMO hareket modeliyle çıkar. Hız sınırı, yol ağı dosyası ve rotalar değiştirilmez. Bu deney otomobillerle sınırlıdır, diğer araç sınıflarının tamamını kapatmaz.
+
+Olaylar adım başında uygulanır. 270. saniyedeki kararın ilk ölçümü 271. saniyededir. SUMO-GUI turuncu çizgiyi şeridin gerçek geometrisi üzerine ekler ve 630. saniyede kaldırır. Terminal iki geçişi de bildirir.
+
+```bash
+python pilot.py --scenario S3 --seed 101
+python pilot.py --scenario S3 --seed 202
+python pilot.py --scenario S3 --seed 303
+python pilot.py --scenario S3 --seed 101 --gui
+python pilot.py --replay "outputs/S3/seed_101/run_..."
+```
+
+Replay için son komutta gerçek deney klasörünü kullanın. Kayıtlı olay, zamanları ve rota dosyası yeniden kullanılır.
+
+### S3 doğrulaması
+
+101, 202 ve 303 tohumlarının her birinde S1 ile S3 rota XML'leri ve ilk 270 saniyenin kavşak ve şerit kayıtları birebir eşleşti. Altı deneyin her birinde 200 araç girdi ve vardı. Teleport kaydedilmedi.
+
+| Tohum | Kapanan şerit girişleri S1 → S3 | Açık şerit girişleri S1 → S3 | Kapanma anında içeride | İlk boş gözlem (sn) |
+| --- | ---: | ---: | ---: | ---: |
+| 101 | 21 → 0 | 26 → 45 | 1 | 273 |
+| 202 | 22 → 0 | 25 → 41 | 3 | 283 |
+| 303 | 18 → 0 | 22 → 40 | 5 | 290 |
+
+Girişler 270–630 saniye aralığında ölçüldü. Her şeritte önceki saniyede görülmeyen araçlar sayılır. Şerit değişimi de giriş sayılır. İki örnek arasındaki çok kısa geçişler kaçabilir. İki şeridin toplamı tekil araç sayısı olarak yorumlanamaz.
+
+| Dönem | Duran araç/kavşak S1 → S3 | Hız (m/s) S1 → S3 | Doluluk (%) S1 → S3 |
+| --- | ---: | ---: | ---: |
+| Normal | 3,61 → 3,61 | 2,32 → 2,32 | 7,73 → 7,73 |
+| Kapanma | 4,58 → 5,00 | 2,28 → 2,06 | 10,32 → 11,25 |
+| Toparlanma | 4,55 → 4,63 | 2,28 → 2,29 | 10,40 → 10,68 |
+| Boşalma | 0,92 → 0,89 | 2,38 → 2,41 | 2,20 → 2,14 |
+
+Kapanma sırasında K2'de duran araç ortalaması %30,4 arttı. K3'te %1,3 azaldı. İlk 900 saniyede koşu başına en yüksek duran araç sayısının ortalaması 18,67'den 17,67'ye düştü. Üç tohumda araç başına bekleme 61,86 ± 1,36 saniyeden 64,33 ± 1,14 saniyeye çıktı. Değerler ortalama ± örnek standart sapmadır. Üç tohumdan elde edilen farklar bu deney koşullarıyla sınırlıdır.
+
 ## Deney kayıtları
 
-Her S1 veya S2 çalışması `outputs/S2/seed_101/run_.../` gibi ayrı bir dizin açar. `config.json` kullanılan ayarları, `routes.rou.xml` sıralı araç listesini ve rotaları saklar. Aynı rota dosyasını ve tohumu yeni bir koşuda kullanmak için terminalde yazılan klasörü aşağıdaki örnekteki değişkene atayın.
+Her senaryo çalışması `outputs/S2/seed_101/run_.../` gibi ayrı bir dizin açar. `config.json` kullanılan ayarları, `routes.rou.xml` sıralı araç listesini ve rotaları saklar. Aynı rota dosyasını ve tohumu yeni bir koşuda kullanmak için terminalde yazılan klasörü aşağıdaki örnekteki değişkene atayın.
 
 ```bash
 deney="outputs/S2/seed_101/run_..."
@@ -116,6 +188,8 @@ python pilot.py --replay "$deney"
 Tekrar koşusu aynı üst dizinde yeni bir klasör açar. Karşılaştırmalarda aynı SUMO sürümünü ve ağı kullanın. `outputs/` mevcut .gitignore kapsamındadır.
 
 ### Ölçümler
+
+`lanes.csv` başlangıçta otomobillere açık kontrollü şeritlerde her saniye araç sayısını, yeni görülen araç sayısını ve kimliklerini kaydeder. Kapanan şerit ölçüm kümesinde kalır. S3 için `events.csv` olay zamanını, türünü, edge ve şerit kimliğini, işlem yönünü, önceki, istenen ve okunan yasaklı sınıfları, komut başarısını ve doğrulama sonucunu içerir.
 
 `summary.json` planlanan, ağa giren ve varan araçları gösterir. `not_departed` ağa giremeyen, `incomplete_after_departure` girip varamayan, `unfinished` bu iki grubun toplamıdır. `teleports` TraCI'nin bildirdiği teleport başlangıçlarının toplamıdır. `delayed` gecikmeli kalkış sayısıdır. Ortalama ve en yüksek kalkış gecikmesi giren araçlardan, ortalama bekleme ve seyahat süresi varan araçlardan alınır. Süreler saniyedir.
 
