@@ -7,6 +7,9 @@ from pathlib import Path
 
 import sumo
 import traci
+from traci import constants as tc
+
+from scenario import prepare_scenario, replay
 
 ROOT = Path(__file__).resolve().parent
 SUMO_DIR = Path(sumo.SUMO_HOME)
@@ -32,12 +35,32 @@ def incoming_lanes(signal):
     return sorted(lane for lane in lanes if "passenger" not in traci.lane.getDisallowed(lane))
 
 
+def measure(lanes):
+    cars = []
+    halted = waiting = speed_sum = occupancy_sum = 0
+    for lane, length in lanes.items():
+        data = traci.lane.getSubscriptionResults(lane)
+        ids = data[tc.LAST_STEP_VEHICLE_ID_LIST]
+        cars.extend(ids)
+        halted += data[tc.LAST_STEP_VEHICLE_HALTING_NUMBER]
+        waiting += data[tc.VAR_WAITING_TIME]
+        speed_sum += len(ids) * data[tc.LAST_STEP_MEAN_SPEED]
+        occupancy_sum += length * data[tc.LAST_STEP_OCCUPANCY]
+    speed = speed_sum / len(cars) if cars else None
+    return cars, halted, speed, waiting, 100 * occupancy_sum / sum(lanes.values())
+
+
 def observe(config, output):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
         start_fixed(signal)
-        lanes[name] = incoming_lanes(signal)
+        lanes[name] = {lane: traci.lane.getLength(lane) for lane in incoming_lanes(signal)}
+        for lane in lanes[name]:
+            traci.lane.subscribe(lane, [
+                tc.LAST_STEP_VEHICLE_ID_LIST, tc.LAST_STEP_VEHICLE_HALTING_NUMBER,
+                tc.LAST_STEP_MEAN_SPEED, tc.VAR_WAITING_TIME, tc.LAST_STEP_OCCUPANCY,
+            ])
         if not lanes[name]:
             raise ValueError(f"{name}: otomobil şeridi bulunamadı.")
 
@@ -45,20 +68,21 @@ def observe(config, output):
     trace = {}
     with output.open("w", newline="", encoding="utf-8") as file:
         rows = csv.writer(file)
-        rows.writerow(["time_s", "junction", "plan", "phase", "vehicles", "halted"])
+        rows.writerow(["time_s", "junction", "plan", "phase", "vehicles", "halted",
+                       "signal_id", "mean_speed_m_s", "waiting_s", "occupancy_pct"])
         for _ in range(config["seconds"]):
             traci.simulationStep()
             second = int(traci.simulation.getTime())
             arrived += traci.simulation.getArrivedNumber()
             queues = []
             for name, signal in signals.items():
-                cars = [car for lane in lanes[name] for car in traci.lane.getLastStepVehicleIDs(lane)]
+                cars, halted, speed, waiting, occupancy = measure(lanes[name])
                 if "izci" in cars:
                     trace.setdefault(name, second)
-                halted = sum(traci.lane.getLastStepHaltingNumber(lane) for lane in lanes[name])
                 plan = traci.trafficlight.getProgram(signal)
                 phase = traci.trafficlight.getPhase(signal)
-                rows.writerow([second, name, plan, phase, len(cars), halted])
+                rows.writerow([second, name, plan, phase, len(cars), halted,
+                               signal, speed, waiting, occupancy])
                 queues.append(f"{name}: {halted}")
             if second % config["print_every"] == 0:
                 print(f"{second:3d} sn | Duran araçlar | " + " | ".join(queues))
@@ -70,10 +94,11 @@ def run(config, folder, gui=False):
     binary = "sumo-gui" if gui else "sumo"
     if os.name == "nt":
         binary += ".exe"
+    routes = (folder if "demand" in config else ROOT) / config["routes"]
     command = [
         str(SUMO_DIR / "bin" / binary),
         "--net-file", str(SUMO_DIR / config["network"]),
-        "--route-files", str(ROOT / config["routes"]),
+        "--route-files", str(routes),
         "--seed", str(config["seed"]), "--step-length", "1",
         "--tripinfo-output", str(folder / "trips.xml"),
         "--tripinfo-output.write-unfinished", "--no-step-log",
@@ -93,8 +118,27 @@ def run(config, folder, gui=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gui", action="store_true", help="SUMO penceresini göster")
+    scenarios = {p.stem: p for p in (ROOT / "config/scenarios").glob("*.json")}
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--scenario", choices=sorted(scenarios))
+    mode.add_argument("--replay", type=Path, help="Önceki deney klasörünü yeniden çalıştır")
+    parser.add_argument("--seed", type=int, help="Rastgele tohum")
     args = parser.parse_args()
     settings = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
-    visits, total = run(settings, ROOT / "outputs", args.gui)
-    print("İzci, giriş şeritlerinde ilk kez:", " -> ".join(f"{k} ({v} sn)" for k, v in visits.items()))
-    print(f"Varış sayısı: {total} | Çıktılar: outputs/junctions.csv ve outputs/trips.xml")
+    folder = ROOT / "outputs"
+    if args.seed is not None:
+        if args.replay:
+            parser.error("--replay kayıtlı tohumu kullanır.")
+        if not 0 <= args.seed <= 2147483647:
+            parser.error("Tohum 0 ile 2147483647 arasında olmalı.")
+        settings["seed"] = args.seed
+    if args.scenario:
+        settings, folder = prepare_scenario(settings, scenarios[args.scenario], folder)
+    elif args.replay:
+        settings, folder = replay(args.replay)
+    visits, total = run(settings, folder, args.gui)
+    if args.scenario or args.replay:
+        print(f"Planlanan: {settings['planned']} | Tamamlanmayan: {settings['planned'] - total}")
+    else:
+        print("İzci, giriş şeritlerinde ilk kez:", " -> ".join(f"{k} ({v} sn)" for k, v in visits.items()))
+    print(f"Varış sayısı: {total} | Çıktılar: {folder}")

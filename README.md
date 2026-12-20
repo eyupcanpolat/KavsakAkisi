@@ -1,48 +1,91 @@
-# Kavşak Akışı
+﻿# Kavşak Akışı
 
-Berlin'de Rudower Chaussee üzerindeki üç kavşakta ışık süreleri ve araç kuyrukları arasındaki ilişkiyi inceliyoruz. İlk sürüm bir **sabit zamanlı SUMO deneyi**. Gerçek yol geometrisi üzerinde tanımladığımız örnek trafik çalışır. Bu araç sayıları Berlin'de yapılmış bir trafik sayımı değildir.
+Berlin Rudower Chaussee üzerindeki üç bağlantılı kavşakta sabit zamanlı sinyal kontrolünü SUMO ve Python/TraCI ile inceliyoruz. Yol geometrisi OSM kaynaklı, trafik talebi sentetiktir.
 
-| Kod | Rudower Chaussee üzerindeki bağlantı |
+| Kod | Bağlantı |
 | --- | --- |
 | K1 | Newtonstraße / Gottfried-Leibniz-Straße |
 | K2 | Groß-Berliner Damm |
 | K3 | Am Studio |
 
-## Kurulum
+## Windows ve Git Bash
 
-Windows x64, Git Bash ve Python 3.12 ile proje klasöründen:
+İlk kurulum için Windows x64 üzerinde Python 3.11 yükleyip proje klasöründe aşağıdaki komutları çalıştırın. Deneyler Python 3.11.9 ile sınandı.
 
 ```bash
-py -3.12 -m venv .venv
+py -3.11 -m venv .venv
 source .venv/Scripts/activate
 python -m pip install -r requirements.txt
-python pilot.py
 ```
 
-İlk kurulumda SUMO dahil paketler internetten indirilir. Sonraki oturumlarda yalnızca sanal ortamı etkinleştirip çalıştırmak yeterli. Python 3.12 kullanıyorsan ve `py` komutu yoksa ilk satırı `python -m venv .venv` olarak çalıştırabilirsin. Linux'ta `python3 -m venv .venv` ve `source .venv/bin/activate` kullan.
-
-VS Code'da proje klasörünü aç. Microsoft Python ve Python Debugger eklentilerini kur. Ctrl+Shift+P → Python: Select Interpreter ile bu klasörün içindeki `.venv` ortamını seç. F5 menüsünde terminal ve SUMO penceresi için iki seçenek var.
+Ortam hazırsa yalnızca etkinleştirin. VS Code'da proje içindeki .venv yorumlayıcısını seçebilirsiniz. F5 seçenekleri pilotu terminalde veya SUMO penceresinde çalıştırır.
 
 ```bash
+source .venv/Scripts/activate
+python pilot.py
 python pilot.py --gui
+python pilot.py --scenario S1 --seed 101
+python pilot.py --scenario S1 --seed 101 --gui
+python pilot.py --scenario S1 --seed 202
 python -m unittest discover -s tests -v
 ```
 
-Pencereli çalışmada araçlar akarken 300 simülasyon saniyesi sonunda pencere kapanır. Bağlantı kurulurken bir kez `Retrying in 1 seconds` yazması olağandır. Terminalde sayılar ilerlemiyorsa son hata satırını kontrol et.
+Varsayılan tohum 101'dir. Pencereli koşuda SUMO otomatik başlar ve deney sonunda kapanır. TraCI bağlantısı kurulurken kısa bir yeniden deneme mesajı görülebilir.
 
-## Ölçüm
+## Pilot ve S1
 
-- `config/pilot.json`: Üç ışığın SUMO kimlikleri, süre, tohum ve ekrana yazma aralığı.
-- `examples/pilot.rou.xml`: Ana yolun iki yönü, üç yan yol girişi ve yeşil renkli izci aracın rotası.
-- `pilot.py`: Ağdaki özgün planlar talebe duyarlı. Seçili üç programın faz sırasını ve varsayılan sürelerini alıp her biri için sabit süreli bir program tanımlıyoruz. TraCI her saniye etkin planı, fazı ve araç sayılarını okuyor.
-- `tests/test_pilot.py`: SUMO'yu çalıştırıp izcinin giriş şeritlerinde K1, K2, K3 sırasıyla görüldüğünü, varışını ve iki tam sinyal çevriminde sürelerin değişmediğini kontrol ediyor.
+`config/pilot.json` ağ yolunu, sinyal kimliklerini, görünümü ve varsayılan tohumu içerir. Parametresiz pilot 300 saniye çalışır. `examples/pilot.rou.xml` içindeki akışları ve yeşil izciyi kullanır. İzci zamanı giriş şeridinde ilk görüldüğü saniyedir. Pilot eski davranışını korur ve `outputs/junctions.csv` ile `outputs/trips.xml` dosyalarını yeniler.
 
-Her çalıştırmada `outputs/junctions.csv` ve `outputs/trips.xml` yenilenir. İlkinde saniye ve kavşak başına bir satır bulunur. 300 saniye × 3 kavşak = 900 veri satırı. `halted`, aynı şeridi iki kez saymadan, seçilen giriş şeritlerinde duran araçların anlık sayısıdır. Kuyruğun metre cinsinden uzunluğu değildir. İzci zamanı ise kavşağın giriş şeridinde ilk görüldüğü saniyedir, ışığı geçtiği an değildir.
+S1 için `scenario.py` aynı XML'den yalnızca rota tanımlarını okur. `config/scenarios/S1.json` talep süresini, boşalma süresini ve saatlik hacimleri belirler. Aynı rotalarla farklı bir talep tanımlamak için bu dizine aynı yapıda bir JSON eklenebilir. Dosya adı uzantısız olarak komut satırında seçilir.
 
-İkinci dosyada her yolculuğun süresi, beklemesi ve duruşları yer alır. Simülasyon bittiğinde henüz varmamış araçlar da yazıldığı için varış zamanı negatif olanları bitmiş yolculuklara katma.
+| Rota | Araç/saat | 900 saniyede araç |
+| --- | ---: | ---: |
+| giden | 280 | 70 |
+| donen | 280 | 70 |
+| newton | 80 | 20 |
+| damm | 80 | 20 |
+| studio | 80 | 20 |
 
-## Veri kaynağı ve kapsam
+Ana yol toplam talebin %70'ini taşır. Kalan %30 üç yan girişe eşit dağılır. Her rota için saatlik hacim × talep saniyesi / 3600 en yakın tam sayıya yuvarlanır. Tohumlu örnekleme her rotada 0–899 arasından tekrarsız kalkış saniyeleri seçer. Farklı rotalar aynı saniyede araç gönderebilir. Böylece hacimler sabit kalırken geliş aralıkları değişir. SUMO girişte yer bulamayan aracı geciktirebilir. Son 300 saniyede yeni kalkış planlanmaz.
 
-Yol ağı [Eclipse SUMO 1.29.0](https://pypi.org/project/eclipse-sumo/1.29.0/) ile gelen `tools/game/DRT/osm.net.xml` dosyasından okunur. Ağın XML başlığına göre OSM verisinden 26 Şubat 2019'da dönüştürülmüştür. Güncel saha koşulları yerine sürümü sabit bir pilot ağ kullanıyoruz. Harita verisi: [© OpenStreetMap katkıda bulunanları, ODbL](https://www.openstreetmap.org/copyright). Proje kendi rota ve araçlarını tanımlar, paketin örnek oyununu çalıştırmaz.
+`pilot.py` üç sinyalin ağdaki faz sırasını, durumlarını ve sürelerini alıp statik `fixed` planını etkinleştirir. Her çevrim 90 saniyedir.
 
-Bu ilk denemede ölçüm doğrudan TraCI üzerinden alınır. Üç senaryonun kurulması, Kafka ve Spark üzerinden akış, ayrı eşik servisi, ClickHouse, Grafana, Compose ve tekrarlı karşılaştırmalar sonraki aşamalardır.
+## Deney kayıtları
+
+Her S1 çalışması `outputs/S1/seed_101/run_.../` gibi ayrı bir dizin açar. `config.json` kullanılan ayarları, `routes.rou.xml` sıralı araç listesini ve rotaları saklar. Aynı rota dosyasını ve tohumu yeni bir koşuda kullanmak için terminalde yazılan klasörü aşağıdaki örnekteki değişkene atayın.
+
+```bash
+deney="outputs/S1/seed_101/run_..."
+python pilot.py --replay "$deney"
+```
+
+Tekrar koşusu aynı üst dizinde yeni bir klasör açar. Karşılaştırmalarda aynı SUMO sürümünü ve ağı kullanın. `outputs/` mevcut .gitignore kapsamındadır.
+
+### Ölçümler
+
+`junctions.csv` her saniye ve kavşak için bir satır içerir. S1'de 1.200 × 3 = 3.600 satır oluşur. Otomobillere açık kontrollü giriş şeritleri tekilleştirilir. TraCI şerit abonelikleriyle her adım sonunda ölçüm alınır.
+
+| Alan | Anlamı |
+| --- | --- |
+| time_s | SUMO zamanı, saniye |
+| junction, signal_id | Kısa kavşak kodu ve SUMO sinyal kimliği |
+| plan, phase | Etkin program ve sıfırdan başlayan faz numarası |
+| vehicles | Giriş şeritlerindeki anlık araç sayısı |
+| halted | Hızı 0,1 m/s altında olan araç sayısı |
+| mean_speed_m_s | Şerit ortalama hızlarının araç sayısıyla ağırlıklı ortalaması, m/s. Araç yoksa boş |
+| waiting_s | Şeritlerdeki araçların mevcut kesintisiz bekleme sürelerinin toplamı, saniye. Ardışık satırları toplamak aynı beklemeyi tekrar sayar |
+| occupancy_pct | Şerit doluluk oranlarının şerit uzunluğuyla ağırlıklı ortalaması × 100 |
+
+`trips.xml` yolculuk süresini ve yolculuk boyunca toplam beklemeyi (waitingTime, saniye) içerir. Negatif arrival tamamlanmamış yolculuğu gösterir. Henüz ağa giremeyen araçları da hesaba katmak için tamamlanmayan sayı planlanan araç sayısından TraCI varışları çıkarılarak hesaplanır.
+
+### Normal trafik kontrolü
+
+İlk denemede ana yön başına 360, yan giriş başına 108 araç/saat ile K3'te en fazla 25 duran araç gözlendi. Tohum 101 ile 280 ve 80 değerlerine geçince bu tepe 19'a indi. Amaç tepe kuyruğunu azaltırken her kavşakta duruş ve çözülme gözlemlemekti.
+
+İlk 900 saniyede tohum 101 için K1, K2 ve K3'te duran araç sayısı pozitiften sıfıra sırasıyla 10, 6 ve 9 kez indi. Tohum 202 için sayılar 8, 4 ve 7 oldu. İki koşuda da 200 araç tamamlandı. Bu ölçütler seçilen sentetik yükü değerlendirir. Sinyal önünde düşük hızlar görülebilir. Berlin'deki gerçek talep saha sayımlarıyla doğrulanmadı.
+
+Testler pilot izcisini, varışları, faz sürelerini, iki ana yönün bağlantılarını, tohum ve dosya tekrarını, kuyruk çözülmesini ve araç bazında bir TraCI örneğini denetler.
+
+## Yol ağı
+
+[Eclipse SUMO 1.29.0](https://pypi.org/project/eclipse-sumo/1.29.0/) ile gelen `tools/game/DRT/osm.net.xml` kullanılır. XML başlığına göre ağ 26 Şubat 2019'da dönüştürülmüştür. Harita verisi [© OpenStreetMap katkıda bulunanları, ODbL](https://www.openstreetmap.org/copyright).
