@@ -27,6 +27,10 @@ python pilot.py --gui
 python pilot.py --scenario S1 --seed 101
 python pilot.py --scenario S1 --seed 101 --gui
 python pilot.py --scenario S1 --seed 202
+python pilot.py --scenario S2 --seed 101
+python pilot.py --scenario S2 --seed 202
+python pilot.py --scenario S2 --seed 303
+python pilot.py --scenario S2 --seed 101 --gui
 python -m unittest discover -s tests -v
 ```
 
@@ -50,18 +54,70 @@ Ana yol toplam talebin %70'ini taşır. Kalan %30 üç yan girişe eşit dağıl
 
 `pilot.py` üç sinyalin ağdaki faz sırasını, durumlarını ve sürelerini alıp statik `fixed` planını etkinleştirir. Her çevrim 90 saniyedir.
 
-## Deney kayıtları
+## S2 yüksek yoğunluk deneyi
 
-Her S1 çalışması `outputs/S1/seed_101/run_.../` gibi ayrı bir dizin açar. `config.json` kullanılan ayarları, `routes.rou.xml` sıralı araç listesini ve rotaları saklar. Aynı rota dosyasını ve tohumu yeni bir koşuda kullanmak için terminalde yazılan klasörü aşağıdaki örnekteki değişkene atayın.
+`config/scenarios/S2.json` S1 ile aynı temel talebi, ağı, sinyal planını ve süreyi kullanır. Sadece giden yönde geçici bir artış uygulanır. Aralıkların başlangıcı dahil, bitişi hariçtir.
+
+| Saniye | Dönem | Giden hedefi (araç/saat) | Dönen | Her yan giriş |
+| --- | --- | ---: | ---: | ---: |
+| 0–270 | Normal | 280 | 280 | 80 |
+| 270–630 | Yoğunluk | 840 | 280 | 80 |
+| 630–900 | Toparlanma | 280 | 280 | 80 |
+| 900–1200 | Boşalma | 0 | 0 | 0 |
+
+`increases` isteğe bağlı bir listedir. Her kayıtta `start`, `end` ve artan rotaların yeni saatlik hedeflerini içeren `vehicles_per_hour` bulunur. Aralıklar sıralı, çakışmasız ve talep süresi içinde olmalı. Saatlik hedefin üst sınırı, rota başına saniyede bir kalkış nedeniyle 3600'dür.
+
+Önce S1'in 200 aracına kimlikleri atanır. Ayrı bir rastgele sayı üreteci tohum, rota ve aralık bilgisiyle başlatılır. Giden rotasının boş kalkış saniyelerine (840 − 280) × 360 / 3600 = 56 araç eklenir. Böylece S1 araçlarının kimlikleri, rotaları ve planlanan kalkışları değişmez. Trafik etkileşimi nedeniyle gerçek giriş ve varış zamanları değişebilir.
+
+840 araç/saat nominal hedeftir. S1 kalkışları 900 saniyenin tamamından örneklendiği için yoğunluk aralığındaki temel araç sayısı tohuma bağlıdır. 101, 202 ve 303 için bu aralıkta S1'de sırasıyla 29, 25 ve 22 giden araç planlandı. S2'de aynı sayılar 85, 81 ve 78 oldu.
+
+### Eşleştirilmiş deney sonuçları
+
+Her iki senaryoyu aynı üç tohumla çalıştırmak için Git Bash'te şu döngüyü kullanın.
 
 ```bash
-deney="outputs/S1/seed_101/run_..."
+for seed in 101 202 303; do
+  python pilot.py --scenario S1 --seed "$seed"
+  python pilot.py --scenario S2 --seed "$seed"
+done
+```
+
+| Senaryo | Tohum | Planlanan / giren / varan | Bekleme (sn/araç) | Seyahat (sn/araç) | Son varış (sn) | En uzun kalkış gecikmesi (sn) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S1 | 101 | 200 / 200 / 200 | 60,29 | 118,97 | 1014 | 11 |
+| S2 | 101 | 256 / 256 / 256 | 72,97 | 138,44 | 1014 | 12 |
+| S1 | 202 | 200 / 200 / 200 | 62,56 | 121,50 | 1013 | 32 |
+| S2 | 202 | 256 / 256 / 256 | 73,32 | 138,78 | 1015 | 32 |
+| S1 | 303 | 200 / 200 / 200 | 62,73 | 121,74 | 1016 | 52 |
+| S2 | 303 | 256 / 256 / 256 | 69,79 | 133,40 | 1017 | 52 |
+
+Altı deneyde de teleport ve tamamlanmayan yolculuk sayısı sıfırdı. İlk 270 saniyede her eşleşmenin kavşak ölçümleri aynıydı. Aşağıdaki hücrelerde S1 → S2 sırası kullanıldı.
+
+| Dönem | Kavşak başına ortalama duran araç | Hız (m/s) | Doluluk (%) | Anlık toplam bekleme (sn/kavşak) |
+| --- | ---: | ---: | ---: | ---: |
+| 0–270 | 3,61 → 3,61 | 2,32 → 2,32 | 7,73 → 7,73 | 83,26 → 83,26 |
+| 270–630 | 4,58 → 8,31 | 2,28 → 2,08 | 10,32 → 17,39 | 111,51 → 202,20 |
+| 630–900 | 4,55 → 6,95 | 2,28 → 1,94 | 10,40 → 15,82 | 111,72 → 191,35 |
+| 810–900 (son çevrim) | 4,19 → 4,31 | 2,34 → 2,45 | 9,53 → 10,11 | 104,07 → 110,31 |
+
+Bir saniyelik adımların sonundaki kayıtlar kullanılır. Örneğin 270–630 aralığı CSV'de 271–630 satır zamanlarına karşılık gelir. Hız, her koşuda araç sayısıyla ağırlıklandırılır. Diğer kavşak ölçümleri satır ortalamasıdır. Üç tohumun sonuçları eşit ağırlıkla birleştirilir. Göreli değişim 100 × (S2 − S1) / S1 olarak hesaplanır. S1 sıfırsa yüzde tanımsızdır. Boşalma dönemi kavşak ortalamalarına katılmaz. Yolculuk ölçümleri tüm tamamlanan araçları kapsar.
+
+Yoğunluk döneminde ortalama duran araç sayısı %81,2 arttı ve hız %8,7 düştü. En büyük mutlak artış K3'te görüldü (7,37 → 12,25). Bu nedenle 840 hedefi korundu. Toparlanma döneminin tamamında hız düşük kaldı. Son çevrimde ortalama duran araç sayısı S1'e yaklaştı. Üç tohumla yapılan bu karşılaştırma sentetik bir yük deneyiyle sınırlıdır.
+
+## Deney kayıtları
+
+Her S1 veya S2 çalışması `outputs/S2/seed_101/run_.../` gibi ayrı bir dizin açar. `config.json` kullanılan ayarları, `routes.rou.xml` sıralı araç listesini ve rotaları saklar. Aynı rota dosyasını ve tohumu yeni bir koşuda kullanmak için terminalde yazılan klasörü aşağıdaki örnekteki değişkene atayın.
+
+```bash
+deney="outputs/S2/seed_101/run_..."
 python pilot.py --replay "$deney"
 ```
 
 Tekrar koşusu aynı üst dizinde yeni bir klasör açar. Karşılaştırmalarda aynı SUMO sürümünü ve ağı kullanın. `outputs/` mevcut .gitignore kapsamındadır.
 
 ### Ölçümler
+
+`summary.json` planlanan, ağa giren ve varan araçları gösterir. `not_departed` ağa giremeyen, `incomplete_after_departure` girip varamayan, `unfinished` bu iki grubun toplamıdır. `teleports` TraCI'nin bildirdiği teleport başlangıçlarının toplamıdır. `delayed` gecikmeli kalkış sayısıdır. Ortalama ve en yüksek kalkış gecikmesi giren araçlardan, ortalama bekleme ve seyahat süresi varan araçlardan alınır. Süreler saniyedir.
 
 `junctions.csv` her saniye ve kavşak için bir satır içerir. S1'de 1.200 × 3 = 3.600 satır oluşur. Otomobillere açık kontrollü giriş şeritleri tekilleştirilir. TraCI şerit abonelikleriyle her adım sonunda ölçüm alınır.
 

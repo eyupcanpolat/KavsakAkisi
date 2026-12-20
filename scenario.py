@@ -7,27 +7,73 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
+def validate_demand(demand, definitions):
+    seconds = demand.get("demand_seconds")
+    clearance = demand.get("clearance_seconds")
+    if type(seconds) is not int or seconds <= 0 or type(clearance) is not int or clearance < 0:
+        raise ValueError("Talep süresi pozitif, boşalma süresi negatif olmayan tam sayı olmalı.")
+    rates = demand.get("vehicles_per_hour")
+    if not isinstance(rates, dict) or not rates:
+        raise ValueError("Temel talep eksik.")
+    for name, rate in rates.items():
+        if name not in definitions or type(rate) not in (int, float) or not 0 <= rate <= 3600:
+            raise ValueError(f"Geçersiz rota veya saatlik talep: {name}, {rate}")
+    periods = demand.get("increases", [])
+    if not isinstance(periods, list):
+        raise ValueError("Talep artışları liste olmalı.")
+    previous_end = 0
+    for period in periods:
+        if not isinstance(period, dict):
+            raise ValueError("Geçersiz talep aralığı.")
+        start, end = period.get("start"), period.get("end")
+        if type(start) is not int or type(end) is not int or not previous_end <= start < end <= seconds:
+            raise ValueError("Talep aralıkları sıralı, çakışmasız ve talep süresi içinde olmalı.")
+        previous_end = end
+        targets = period.get("vehicles_per_hour")
+        if not isinstance(targets, dict) or not targets:
+            raise ValueError("Artış için hedef talep eksik.")
+        for name, target in targets.items():
+            if name not in rates or type(target) not in (int, float) or not rates[name] < target <= 3600:
+                raise ValueError(f"Geçersiz talep artışı: {name}, {target}")
+
+
+def extra_departures(demand, seed, occupied):
+    for period in demand.get("increases", []):
+        start, end = period["start"], period["end"]
+        for name, target in period["vehicles_per_hour"].items():
+            increase = target - demand["vehicles_per_hour"][name]
+            count = round(increase * (end - start) / 3600)
+            available = [s for s in range(start, end) if (s, name) not in occupied]
+            if count > len(available):
+                raise ValueError(f"{name}: ek araçlar için yeterli boş kalkış saniyesi yok.")
+            rng = random.Random(f"{seed}:{name}:{start}:{end}")
+            for second in rng.sample(available, count):
+                yield second, name, f"extra.{name}.{second}"
+
+
 def generate_routes(source, demand, seed, destination):
     routes = ET.Element("routes")
     definitions = {r.attrib["id"]: r for r in ET.parse(source).findall("route")}
+    validate_demand(demand, definitions)
     rng = random.Random(seed)
     departures = []
     seconds = demand["demand_seconds"]
     for name, rate in demand["vehicles_per_hour"].items():
-        if name not in definitions or not 0 < rate <= 3600:
-            raise ValueError(f"Geçersiz rota veya saatlik talep: {name}, {rate}")
         routes.append(definitions[name])
         count = round(rate * seconds / 3600)
         for second in rng.sample(range(seconds), count):
             departures.append((second, name))
 
-    for index, (second, name) in enumerate(sorted(departures)):
-        ET.SubElement(routes, "vehicle", id=f"{name}.{index}", route=name,
+    # Temel araçların kimlikleri ek kalkışlardan etkilenmemeli.
+    vehicles = [(s, name, f"{name}.{i}") for i, (s, name) in enumerate(sorted(departures))]
+    vehicles.extend(extra_departures(demand, seed, set(departures)))
+    for second, name, vehicle_id in sorted(vehicles):
+        ET.SubElement(routes, "vehicle", id=vehicle_id, route=name,
                       depart=str(second), departLane="best")
     ET.indent(routes)
     with destination.open("xb") as file:
         ET.ElementTree(routes).write(file, encoding="utf-8", xml_declaration=True)
-    return len(departures)
+    return len(vehicles)
 
 
 def new_folder(parent):

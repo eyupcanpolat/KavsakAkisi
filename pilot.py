@@ -3,6 +3,8 @@ import argparse
 import csv
 import json
 import os
+import statistics
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import sumo
@@ -64,7 +66,7 @@ def observe(config, output):
         if not lanes[name]:
             raise ValueError(f"{name}: otomobil şeridi bulunamadı.")
 
-    arrived = 0
+    arrived = departed = teleports = 0
     trace = {}
     with output.open("w", newline="", encoding="utf-8") as file:
         rows = csv.writer(file)
@@ -74,6 +76,8 @@ def observe(config, output):
             traci.simulationStep()
             second = int(traci.simulation.getTime())
             arrived += traci.simulation.getArrivedNumber()
+            departed += traci.simulation.getDepartedNumber()
+            teleports += traci.simulation.getStartingTeleportNumber()
             queues = []
             for name, signal in signals.items():
                 cars, halted, speed, waiting, occupancy = measure(lanes[name])
@@ -86,7 +90,27 @@ def observe(config, output):
                 queues.append(f"{name}: {halted}")
             if second % config["print_every"] == 0:
                 print(f"{second:3d} sn | Duran araçlar | " + " | ".join(queues))
-    return trace, arrived
+    return trace, arrived, departed, teleports
+
+
+def save_summary(folder, planned, arrived, departed, teleports):
+    trips = ET.parse(folder / "trips.xml").findall("tripinfo")
+    finished = [t for t in trips if float(t.get("arrival")) >= 0]
+    delays = [float(t.get("departDelay")) for t in trips if float(t.get("depart")) >= 0]
+    if len(finished) != arrived or len(delays) != departed:
+        raise RuntimeError("TraCI ve tripinfo araç sayıları uyuşmuyor.")
+    summary = {
+        "planned": planned, "departed": departed, "arrived": arrived,
+        "not_departed": planned - departed, "incomplete_after_departure": departed - arrived,
+        "unfinished": planned - arrived, "teleports": teleports,
+        "delayed": sum(d > 0 for d in delays),
+        "mean_depart_delay_s": statistics.mean(delays) if delays else None,
+        "max_depart_delay_s": max(delays, default=None),
+        "last_arrival_s": max((float(t.get("arrival")) for t in finished), default=None),
+        "mean_waiting_s": statistics.mean(float(t.get("waitingTime")) for t in finished) if finished else None,
+        "mean_duration_s": statistics.mean(float(t.get("duration")) for t in finished) if finished else None,
+    }
+    (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 
 def run(config, folder, gui=False):
@@ -110,9 +134,12 @@ def run(config, folder, gui=False):
         if gui:
             view = traci.gui.getIDList()[0]
             traci.gui.setBoundary(view, *config["view_bounds"])
-        return observe(config, folder / "junctions.csv")
+        trace, arrived, departed, teleports = observe(config, folder / "junctions.csv")
     finally:
         traci.close()
+    if "planned" in config:
+        save_summary(folder, config["planned"], arrived, departed, teleports)
+    return trace, arrived
 
 
 if __name__ == "__main__":
@@ -138,7 +165,10 @@ if __name__ == "__main__":
         settings, folder = replay(args.replay)
     visits, total = run(settings, folder, args.gui)
     if args.scenario or args.replay:
-        print(f"Planlanan: {settings['planned']} | Tamamlanmayan: {settings['planned'] - total}")
+        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        print(f"Planlanan: {summary['planned']} | Giren: {summary['departed']} | "
+              f"Giremeyen: {summary['not_departed']} | Girip varamayan: {summary['incomplete_after_departure']} | "
+              f"Teleport: {summary['teleports']} | En uzun kalkış gecikmesi (sn): {summary['max_depart_delay_s']}")
     else:
         print("İzci, giriş şeritlerinde ilk kez:", " -> ".join(f"{k} ({v} sn)" for k, v in visits.items()))
     print(f"Varış sayısı: {total} | Çıktılar: {folder}")

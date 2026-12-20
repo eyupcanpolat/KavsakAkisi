@@ -1,0 +1,14 @@
+{
+  "demand_seconds": 900,
+  "clearance_seconds": 300,
+  "vehicles_per_hour": {
+    "giden": 280,
+    "donen": 280,
+    "newton": 80,
+    "damm": 80,
+    "studio": 80
+  },
+  "increases": [
+    {"start": 270, "end": 630, "vehicles_per_hour": {"giden": 840}}
+  ]
+}
