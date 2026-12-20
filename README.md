@@ -216,6 +216,58 @@ Tekrar koşusu aynı üst dizinde yeni bir klasör açar. Karşılaştırmalarda
 
 Testler pilot izcisini, varışları, faz sürelerini, iki ana yönün bağlantılarını, tohum ve dosya tekrarını, kuyruk çözülmesini ve araç bazında bir TraCI örneğini denetler.
 
+## Toplu deney ve tekrar
+
+Git Bash'te proje klasöründen aşağıdaki komutları kullanın. İlk deney komutu S1, S2 ve S3'ü 101, 202 ve 303 tohumlarıyla sırayla, GUI açmadan çalıştırır. Diğer ikisi seçim örnekleridir.
+
+```bash
+source .venv/Scripts/activate
+python -m unittest discover -s tests -v
+python experiments.py
+python experiments.py --scenarios S1 S2 --seeds 101 202
+python experiments.py --scenarios S3 --seeds 303 --control fixed
+```
+
+Desteklenen tek kontrol yöntemi `fixed` seçeneğidir. Her çağrı `outputs/experiments/run_.../` altında yeni bir dizin açar. Toplu deneydeki bireysel koşular da bu dizinin altındadır. Eski deneyler korunur.
+
+| Dosya | İçerik |
+| --- | --- |
+| manifest.json | Deney kimliği, sürümler, ağ, parametreler, senaryolar, tohumlar, kontrol, göreli koşu yolları, durum ve SHA-256 özetleri |
+| runs.csv | Senaryo, tohum ve kontrol başına bir satır, performans değerleri veya hata |
+| summary.csv | Senaryo ve ölçüm başına beklenen ve geçerli sayı, ortalama, örnek standart sapma, minimum ve maksimum |
+| comparison.csv | Aynı tohumdaki S1 eşleriyle ortalamalar, fark ve yüzde değişimi |
+| junctions_summary.csv | Her koşu için K1, K2 ve K3 ölçümleri. scope=active talep aralığını, scope=period tek dönemi belirtir |
+| periods.csv | Her koşunun dönem sınırları, varış sayısı, araç/sn, araç/sa ve kavşak ortalamaları |
+| report.md | Koşul, performans, dönem, kavşak, karşılaştırma ve veri kalitesi tabloları |
+
+Bir deneyi tekrarlamak için aynı sürümler ve ağla aynı komutu çalıştırın. `manifest.json` içindeki ağ, rota ve ayar özetlerini karşılaştırın. Tek koşuyu tekrarlamak için toplu deney klasörüne manifestteki `folder` yolunu ekleyip `python pilot.py --replay "tam/koşu/yolu"` kullanın. Bu komut bireysel çıktıları yeni bir kardeş dizine yazar. Toplu deneyde terminal ayrıntıları her koşunun `run.log` dosyasına yönlendirilir.
+
+Bir koşu hata verirse diğer koşular sürer, hata manifest ve raporda yer alır ve komut sıfırdan farklı kodla biter. Özetler yalnız başarılı koşuların mevcut değerlerini kullanır. Her tohum eşit ağırlıktadır. Örnek standart sapma için kare sapmalar toplamı n−1'e bölünüp karekökü alınır. n < 2 ise sapma boş bırakılır. Karşılaştırma aynı ölçüm için iki tarafta da geçerli olan tohumlarla yapılır. Fark = senaryo ortalaması − S1 ortalaması. Yüzde = 100 × fark / S1 ortalaması. Sıfır referansta yüzde boş bırakılır. S1 veya ortak tohum yoksa karşılaştırma satırı oluşturulmaz. Yuvarlama yalnız rapor gösteriminde yapılır.
+
+## Performans ölçümlerinin kapsamı
+
+S1–S3 ve bunların tekrarları için `metrics.py` aşağıdaki değerleri `summary.json` içine yazar. Kısa pilot eski çıktı düzenini kullanır. [SUMO TripInfo](https://sumo.dlr.de/docs/Simulation/Output/TripInfo.html), [TraCI şerit ölçümleri](https://sumo.dlr.de/docs/TraCI/Lane_Value_Retrieval.html) ve [emisyon çıktısı](https://sumo.dlr.de/docs/Simulation/Output/EmissionOutput.html) alanların kaynaklarıdır.
+
+| Gösterge | Kaynak ve formül |
+| --- | --- |
+| Planlanan, giren, varan | Rota XML'indeki araç sayısı, TraCI adımlarındaki departed ve arrived sayılarının ayrı toplamları. Giren ve varan sayıları TripInfo ile kontrol edilir |
+| Giremeyen, girip varamayan, tamamlanmayan | Planlanan − giren, giren − varan, planlanan − varan (araç) |
+| Tamamlanma | 100 × varan / planlanan (%) |
+| Bekleme, seyahat, zaman kaybı | Varış yapan araçların TripInfo waitingTime, duration ve timeLoss aritmetik ortalamaları (sn/araç). Bekleme 0,1 m/s ve altındaki trafik beklemesidir. Seyahat gerçek kalkıştan varışa geçen süredir. Zaman kaybı araç hız faktörünü içeren ideal hıza göre kayıptır. Planlı duraklamalar bekleme ve zaman kaybından hariçtir |
+| Kalkış gecikmesi | Giren araçlarda gerçek − planlanan kalkış (departDelay, sn). Pozitif gecikme sayısı, tüm girişlerin ortalaması ve maksimumu |
+| Teleport ve son varış | TraCI teleport başlangıç sayılarının toplamı ve tamamlanan yolculukların en büyük arrival değeri (sn) |
+| Ortalama ve tepe kuyruk | junctions.csv halted değerlerinin aritmetik ortalaması ve maksimumu (araç/kavşak). Kuyruk için duran araç sayısı kullanılır |
+| Hız, doluluk ve anlık bekleme | Σ(hız × araç sayısı) / Σaraç sayısı (m/s), şerit uzunluğuyla ağırlıklı kavşak doluluklarının satır ortalaması (%), waiting_s satır ortalaması (sn/kavşak). Araç yoksa hız tanımsızdır |
+| Duruş | Hız ≥ 0,20 m/s olduğunda araç hareketli kabul edilir. Ardından hız ≤ 0,10 m/s olduğunda bir duruş sayılır. Ara değerlerde durum korunur. Toplam ve toplam / giren (duruş/araç) |
+| Araç akışı | [a,b) aralığındaki TripInfo arrival sayısı / (b−a) (araç/sn). 3600 ile çarpımı araç/sa. Bu ölçüm araç varışlarını sayar, veri işleme kapasitesini ölçmez |
+| CO₂ | Her giren aracın TripInfo emissions.CO2_abs değeri bir kez toplanır (mg). Toplam / 1000 gram, toplam / 1 000 000 kilogram. Gram / giren araç sayısı g/araç, toplam mg / toplam routeLength (m) g/km verir |
+
+Kavşak göstergelerinde genel özet ilk 900 saniyeyi kapsar. Yolculuk göstergeleri simülasyonun tamamını kullanır. Akış için `active_*` ilk 900, `full_*` tüm 1200 saniyeyi gösterir. Dönem sınırları seçilen yapılandırmalardaki artış ve kapanma zamanlarından birleştirilir. S1 aynı zaman pencerelerinde referans olarak ölçülür. Tek başına S1'de olay sınırı bulunmadığından aktif ve boşalma dönemleri vardır. Örneğin [270,630) aralığına 270'teki varış girer, 630'daki sonraki döneme gider. Adım sonunda yazılan kavşak ölçümleri için 270 < time_s ≤ 630 kullanılır.
+
+`emissions.xml` her adımın araç hızı, emisyon sınıfı ve CO₂ hızını (mg/sn) içerir. 1 sn adımlı hız örnekleri ile son arrivalSpeed kullanılır. Hareketsiz ilk örnek duruş sayılmaz. Araç yeniden hareket etmeden ikinci duruş oluşmaz. `stops.csv` geçiş sayısını SUMO waitingCount ile araç bazında karşılaştırır. `stop_mismatches` farklı sonuç veren araç sayısıdır. Hız örneklerinin yuvarlanması ve eşik çevresindeki titreşimler farklılık yaratabilir.
+
+Saniyelik emisyon çıktısında varış hareketi eksik olabildiğinden toplamı SUMO'nun `--device.emissions.probability 1` ile tüm araçlara atanan cihazı verir. Cihaz adım süresini ve son hareketi hesaba katar. CO2_abs ikinci kez zamanla çarpılmaz ve saniyelik çıktı toplama eklenmez. Eksik cihaz verisi koşu hatasıdır. [Emisyon modeli](https://sumo.dlr.de/docs/Models/Emissions.html) her koşuda eclass alanından okunur. Bu kurulumda HBEFA4/PC_petrol_Euro-4 gözlendi. Emisyonlar saha ölçümü değil, model tahminidir.
+
 ## Yol ağı
 
 [Eclipse SUMO 1.29.0](https://pypi.org/project/eclipse-sumo/1.29.0/) ile gelen `tools/game/DRT/osm.net.xml` kullanılır. XML başlığına göre ağ 26 Şubat 2019'da dönüştürülmüştür. Harita verisi [© OpenStreetMap katkıda bulunanları, ODbL](https://www.openstreetmap.org/copyright).

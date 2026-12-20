@@ -3,8 +3,6 @@ import argparse
 import csv
 import json
 import os
-import statistics
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import sumo
@@ -13,6 +11,7 @@ from traci import constants as tc
 
 from scenario import prepare_scenario, replay
 from incident import LaneClosure
+from metrics import save_summary
 
 ROOT = Path(__file__).resolve().parent
 SUMO_DIR = Path(sumo.SUMO_HOME)
@@ -115,26 +114,6 @@ def observe(config, output, gui=False):
     return trace, arrived, departed, teleports
 
 
-def save_summary(folder, planned, arrived, departed, teleports):
-    trips = ET.parse(folder / "trips.xml").findall("tripinfo")
-    finished = [t for t in trips if float(t.get("arrival")) >= 0]
-    delays = [float(t.get("departDelay")) for t in trips if float(t.get("depart")) >= 0]
-    if len(finished) != arrived or len(delays) != departed:
-        raise RuntimeError("TraCI ve tripinfo araç sayıları uyuşmuyor.")
-    summary = {
-        "planned": planned, "departed": departed, "arrived": arrived,
-        "not_departed": planned - departed, "incomplete_after_departure": departed - arrived,
-        "unfinished": planned - arrived, "teleports": teleports,
-        "delayed": sum(d > 0 for d in delays),
-        "mean_depart_delay_s": statistics.mean(delays) if delays else None,
-        "max_depart_delay_s": max(delays, default=None),
-        "last_arrival_s": max((float(t.get("arrival")) for t in finished), default=None),
-        "mean_waiting_s": statistics.mean(float(t.get("waitingTime")) for t in finished) if finished else None,
-        "mean_duration_s": statistics.mean(float(t.get("duration")) for t in finished) if finished else None,
-    }
-    (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-
-
 def run(config, folder, gui=False):
     folder.mkdir(parents=True, exist_ok=True)
     binary = "sumo-gui" if gui else "sumo"
@@ -149,6 +128,10 @@ def run(config, folder, gui=False):
         "--tripinfo-output", str(folder / "trips.xml"),
         "--tripinfo-output.write-unfinished", "--no-step-log",
     ]
+    if "planned" in config:
+        command += ["--device.emissions.probability", "1", "--emission-output",
+                    str(folder / "emissions.xml"), "--emission-output.attributes", "speed,eclass,CO2",
+                    "--emission-output.precision", "6"]
     if gui:
         command += ["--start", "--delay", "100", "--quit-on-end"]
     traci.start(command)
@@ -160,7 +143,7 @@ def run(config, folder, gui=False):
     finally:
         traci.close()
     if "planned" in config:
-        save_summary(folder, config["planned"], arrived, departed, teleports)
+        save_summary(folder, config, arrived, departed, teleports)
     return trace, arrived
 
 
