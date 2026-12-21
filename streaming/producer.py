@@ -80,12 +80,17 @@ class TrafficStream:
                          seed=config["seed"], control_method=config.get("control_method","fixed"), total_steps=config["seconds"])
         self.second = self.raw = self.events = 0
         self.sender = Sender(broker)
+        self.feedback = {}
+        self.sent_at = {}
+        self.control_stats = {}
 
     def event(self, name, second, lane=None, success=True):
         key = self.base["run_id"]
         record = self.base | dict(event_type=name, event_id=f"{key}:{name}:{second}",
                                   simulation_time_s=second, affected_lane=lane,
                                   event_timestamp_utc=utc(), success=success)
+        if name == "run_end":
+            record.update(feedback=list(self.feedback.values()), control_stats=self.control_stats)
         self.sender.send("events", key, record)
         self.events += 1
 
@@ -98,6 +103,10 @@ class TrafficStream:
         self.second = second
         record = measurement(self.base, second, junction, signal, plan, phase, state, totals,
                              lane_measurements(junction, lanes), active)
+        if self.base["control_method"] == "threshold":
+            self.sent_at[junction] = time.monotonic_ns()
+            if junction in self.feedback:
+                record["feedback"] = self.feedback.pop(junction)
         self.sender.send("raw", f"{self.base['run_id']}:{junction}", record)
         self.raw += 1
 

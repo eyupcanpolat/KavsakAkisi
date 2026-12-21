@@ -76,6 +76,86 @@ services:
     depends_on:
       spark: {condition: service_healthy}
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8.12.129
+    networks: [analytics]
+    volumes:
+      - traffic-data:/var/lib/clickhouse
+      - ./monitoring/users.xml:/etc/clickhouse-server/users.d/traffic.xml:ro
+      - ./monitoring/schema.sql:/docker-entrypoint-initdb.d/01-traffic.sql:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1 FROM traffic.records LIMIT 0"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+    stop_grace_period: 45s
+
+  collector:
+    image: kavsakakisi-monitor:1.0.0
+    build: {context: ., dockerfile: docker/Dockerfile, target: monitor}
+    environment: *network
+    networks: [default, analytics]
+    restart: on-failure
+    depends_on:
+      topics: {condition: service_completed_successfully}
+      clickhouse: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/ready').st_mtime < 30"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  history:
+    image: kavsakakisi-monitor:1.0.0
+    build: {context: ., dockerfile: docker/Dockerfile, target: monitor}
+    command: ["python", "-m", "monitoring.history", "--watch"]
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/import-ready').st_mtime < 90"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+    networks: [analytics]
+    volumes:
+      - ./outputs/experiments:/archive:ro
+    depends_on:
+      clickhouse: {condition: service_healthy}
+
+  grafana:
+    image: kavsakakisi-grafana:12.3.1-4.23.5
+    build: {context: ./monitoring, dockerfile: Grafana.Dockerfile}
+    networks: [analytics, default]
+    ports: ["127.0.0.1:3301:3000"]
+    depends_on:
+      clickhouse: {condition: service_healthy}
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/traffic-dashboards/live.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - traffic-grafana:/var/lib/grafana
+      - ./monitoring/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/dashboards:/var/lib/traffic-dashboards:ro
+      - ./monitoring/corridor.svg:/usr/share/grafana/public/img/kavsak.svg:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+networks:
+  analytics:
+    internal: true
+
 volumes:
+  traffic-data:
+  traffic-grafana:
   broker:
   checkpoint:

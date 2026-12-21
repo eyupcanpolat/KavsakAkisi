@@ -9,6 +9,10 @@ COPY streaming streaming
 COPY control control
 CMD ["python", "-m", "streaming.topics"]
 
+FROM client AS monitor
+COPY monitoring/*.py ./monitoring/
+CMD ["python", "-m", "monitoring.sink"]
+
 FROM base AS simulation
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

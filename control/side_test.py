@@ -18,7 +18,7 @@ def main():
     print(data["active_s"],flush=True)
     assert_equal(data["active_s"]["K1"]["side"],23,"K1 side")
     assert_equal(data["decisions"],36,"decisions")
-    verify(folder)
+    return verify(folder)
 
 
 if __name__ == "__main__":

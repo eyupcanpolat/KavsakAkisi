@@ -1,4 +1,6 @@
 **
+!monitoring/
+!monitoring/*.py
 !requirements*.txt
 !*.py
 !control/

@@ -36,6 +36,12 @@ python -m unittest discover -s tests -v
 
 Varsayılan tohum 101'dir. Pencereli koşuda SUMO otomatik başlar ve deney sonunda kapanır. TraCI bağlantısı kurulurken kısa bir yeniden deneme mesajı görülebilir.
 
+## Trafik izleme merkezi
+
+[Canlı trafik](http://127.0.0.1:3301/d/ka-live/canli-trafik-merkezi?kiosk) · [Deney karşılaştırması](http://127.0.0.1:3301/d/ka-compare/deney-karsilastirmasi?kiosk) · [Sistem performansı](http://127.0.0.1:3301/d/ka-system/sistem-performansi?kiosk)
+
+Aşağıdaki Compose komutları Kafka ve Spark ile birlikte ClickHouse, veri aktarıcısı, arşiv okuyucusu ve Grafana'yı başlatır. Yerel kullanıcı otomatik olarak salt okunur görüntüleyici olur. Dashboard ve veri kaynağı tanımları hazır gelir. [Kurulum, şema, testler, arşiv ve saat farkları](docs/monitoring.md).
+
 ## Kafka ve Spark ile canlı veri akışı
 
 Yerel sabit koşu için Docker gerekmez. Windows üzerinde Linux konteynerleriyle çalışan Docker Desktop ve Python 3.11 ile proje kökünden başlatın. İlk derleme internet gerektirir.
@@ -46,10 +52,10 @@ python -m pip install -r requirements-streaming.txt
 docker compose config -q
 docker compose up -d --build --wait --wait-timeout 180
 docker compose ps -a
-docker compose logs --tail 20 spark decision
+docker compose logs --tail 20 spark decision collector history
 ```
 
-`topics` başarıyla sonlanır. Kafka, Spark ve bağımsız karar servisi çalışır. Eşik modunda Kafka otomatik açılır. Komutları ayrı ayrı kullanabilirsiniz.
+`topics` başarıyla sonlanır. Kafka, Spark ve bağımsız karar servisi çalışır. Eşik modunda Python Kafka bağlantısını otomatik kullanır. Servisler önceden başlatılmalıdır. Komutları ayrı ayrı kullanabilirsiniz.
 
 ```bash
 python pilot.py --scenario S1
@@ -78,6 +84,7 @@ python -m unittest discover -s tests -v
 
 ```bash
 python -m control.integration outputs/experiments/run_...
+python -m monitoring.verify outputs/experiments/run_...
 python -m control.results outputs/experiments/run_...
 python -m streaming.verify outputs/S1/seed_101/run_...
 python -m streaming.integration

@@ -59,6 +59,7 @@ def validate(d, base, plans, second, seen, now):
 
 class Controller:
     def __init__(self, stream, signals, folder):
+        self.stream = stream
         self.start = time.monotonic()
         self.base, self.signals, self.folder = stream.base, signals, folder
         self.client = Consumer({"bootstrap.servers":BROKER, "group.id":self.base["run_id"],
@@ -107,7 +108,10 @@ class Controller:
             self.seen.add(d["decision_id"])
             row = dict(d, received_at_utc=received, accepted_at_utc=utc(), actual_plan=self.plans[j],
                        status="kept", verified=False)
+            # Kaynak ve kabul aynı süreçte. NTP düzeltmeleri bu süreyi etkilemez.
+            row["monotonic_ms"] = (time.monotonic_ns()-self.stream.sent_at[j])/1e6
             self.rows.append(row)
+            self.stream.feedback[j] = row
             if j in self.pending:
                 self.pending.pop(j)["status"] = "superseded"
             if second == self.base["total_steps"]:
@@ -145,6 +149,8 @@ class Controller:
                      delivery_ms=ms(r["received_at_utc"],r["decision_at_utc"]),
                      total_ms=ms(r["accepted_at_utc"],last),
                      from_first_ms=ms(r["accepted_at_utc"],r["first_produced_at_utc"]))
+            t["monotonic_ms"] = r["monotonic_ms"]
+            t["clock_warning"] = t["delivery_ms"] < 0 or t["processing_ms"] < 0
             if r["verified"]:
                 changes[r["junction_id"]] += 1
                 t.update(application_ms=ms(r["applied_at_utc"],last),
@@ -161,6 +167,10 @@ class Controller:
             rejected=len(self.errors), timeouts=self.timeouts, fail_safe=int(error is not None),
             active_s=self.active, elapsed_s=elapsed, windows_per_s=len(self.rows)/elapsed,
             unique_per_s=sum(r["source_window_end_s"]-r["source_window_start_s"] for r in self.rows)/elapsed)
+        foreign = sum(r["error"] == "foreign_run" for r in self.errors)
+        summary.update(foreign=foreign, invalid=len(self.errors)-foreign)
+        self.stream.control_stats = {k:summary[k] for k in
+            ("timeouts","fail_safe","foreign","invalid","decisions","changes","elapsed_s")}
         summary['negative_delivery_count'] = sum(t['delivery_ms'] < 0 for t in timings)
         for group, applied in (("applied",True),("unchanged",False)):
             subset = [t for t in timings if (t["status"]=="applied")==applied]
