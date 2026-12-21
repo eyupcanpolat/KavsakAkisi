@@ -12,7 +12,7 @@ RUN set -eu; cd /opt/spark/jars; for jar in \
 RUN mkdir /state && chown 185:0 /state
 COPY config config
 COPY streaming streaming
-COPY spark/streaming_job.py .
+COPY spark/*.py ./
 ENV PYTHONPATH=/app:/app/client PYSPARK_PYTHON=python3
 USER 185
 ENTRYPOINT ["/opt/spark/bin/spark-submit","--master","local[2]","--driver-memory","1g","/app/streaming_job.py"]

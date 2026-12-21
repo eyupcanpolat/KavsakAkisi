@@ -1,6 +1,6 @@
 # Kavşak Akışı
 
-Berlin Rudower Chaussee üzerindeki üç bağlantılı kavşakta sabit zamanlı sinyal kontrolünü SUMO ve Python/TraCI ile inceliyoruz. Yol geometrisi OSM kaynaklı, trafik talebi sentetiktir.
+Berlin Rudower Chaussee üzerindeki üç bağlantılı kavşakta sabit zamanlı ve eşik tabanlı sinyal kontrolünü SUMO ve Python/TraCI ile inceliyoruz. Yol geometrisi OSM kaynaklı, trafik talebi sentetiktir.
 
 | Kod | Bağlantı |
 | --- | --- |
@@ -36,57 +36,62 @@ python -m unittest discover -s tests -v
 
 Varsayılan tohum 101'dir. Pencereli koşuda SUMO otomatik başlar ve deney sonunda kapanır. TraCI bağlantısı kurulurken kısa bir yeniden deneme mesajı görülebilir.
 
-## Kafka ve Spark ile canl? veri ak???
+## Kafka ve Spark ile canlı veri akışı
 
-SUMO ?al???rken Python her ad?mda TraCI'den ald??? kav?ak ve ?erit ?l??mlerini do?rudan Kafka'ya g?nderir. Kafka ?reticiyi t?keticilerden ay?r?r ve ?l??mleri ge?ici olarak saklar. Spark Structured Streaming bu kay?tlar? sim?lasyon zaman?nda pencerelere ay?r?r, kav?ak ve yakla??m g?stergelerini hesaplay?p Kafka'ya yazar. CSV ba??ms?z do?rulama i?in saklan?r. Yerel deneyler Docker ve Kafka istemcisi olmadan ?al??maya devam eder.
-
-Windows'ta Python 3.11 ve Linux konteynerlerini ?al??t?ran Docker Desktop gerekir. Proje k?k?nde Git Bash i?in ilk kurulum ve ba?latma komutlar? a?a??dad?r. Mevcut sanal ortamda ilk iki kurulum komutunu yaln?zca ba??ml?l?klar de?i?irse tekrarlay?n.
+Yerel sabit koşu için Docker gerekmez. Windows üzerinde Linux konteynerleriyle çalışan Docker Desktop ve Python 3.11 ile proje kökünden başlatın. İlk derleme internet gerektirir.
 
 ```bash
 source .venv/Scripts/activate
-python -m pip install -r requirements.txt
 python -m pip install -r requirements-streaming.txt
 docker compose config -q
-docker compose up -d --build --wait --wait-timeout 150
+docker compose up -d --build --wait --wait-timeout 180
 docker compose ps -a
-docker compose logs topics
-docker compose logs --tail 30 spark
+docker compose logs --tail 20 spark decision
 ```
 
-Kafka ve Spark sa?l?kl? oldu?unda topic haz?rlama servisinin ??k?? kodu 0 olmal?. ?lk derleme internet gerektirir. Kafka 4.0.2 tek broker KRaft modunda ?al???r. Spark 3.5.7, Scala 2.12.18, Java 17 ve Kafka connector 3.5.7 kullan?l?r. Windows istemcisi confluent-kafka 2.12.2 s?r?m?ndedir.
+`topics` başarıyla sonlanır. Kafka, Spark ve bağımsız karar servisi çalışır. Eşik modunda Kafka otomatik açılır. Komutları ayrı ayrı kullanabilirsiniz.
 
 ```bash
-python pilot.py --scenario S1 --seed 101 --kafka
-python pilot.py --scenario S2 --seed 101 --kafka
-python pilot.py --scenario S3 --seed 101 --kafka --gui --speed 40
+python pilot.py --scenario S1
+python pilot.py --scenario S1 --kafka
+python pilot.py --scenario S2 --control threshold --seed 101
+python pilot.py --scenario S3 --control threshold --gui --speed 10
 docker compose --profile simulation build simulation
 docker compose run --rm simulation --scenario S1 --seed 101 --kafka
 ```
 
-`--speed 40` ger?ek saniyede 40 sim?lasyon saniyesi hedefler. Ger?ek h?z makine y?k?ne ba?l?d?r. Terminalde h?z verilmezse sim?lasyon olabildi?ince h?zl? ?al???r. `--kafka` olmadan mevcut yerel komutlar kullan?l?r.
+`--speed` gerçek saniye başına hedef simülasyon saniyesidir. Pencere beklemesi nedeniyle hedefin altında kalınabilir. Senkron çalışma gerçek zaman garantisi vermez.
 
-Her ko?uda yazd?r?lan klas?r yolunu kullanarak 24 saatlik saklama s?resi i?inde do?rulama yapabilirsiniz. A?a??daki ?rnekte `run_...` b?l?m?n? kendi ko?unuzla de?i?tirin.
+## Eşik tabanlı kontrol
+
+[18 koşunun sonuçları ve gerçek karar örneği](docs/evaluation.md) · [Kontrol mantığı, sinyal planları ve deneyler](docs/control.md) · [Akış, mesajlar ve doğrulama](docs/streaming.md)
 
 ```bash
-python -m streaming.verify outputs/S1/seed_101/run_...
+python experiments.py --control fixed
+python experiments.py --control threshold
+python experiments.py --control both --seeds 101
+python experiments.py --control both
 python -m unittest discover -s tests -v
+```
+
+`both` aynı talep ve rota ile iki yöntemi Kafka üzerinden çalıştırır. İlk tohumun ardından en fazla altı senaryo ve tohum çifti ayrı süreçlerde ilerler. `runs.csv`, `manifest.json`, senaryo ve tohum bazında CSV ile `report.md` üretir. Aşağıdaki komutlarda örnek klasörü çıktı yoluyla değiştirin. Kafka verisi saklanırken doğrulayın.
+
+```bash
+python -m control.integration outputs/experiments/run_...
+python -m control.results outputs/experiments/run_...
+python -m streaming.verify outputs/S1/seed_101/run_...
 python -m streaming.integration
 ```
 
-A?a??daki geni?letilmi? test ?? yeni ko?u ?al??t?r?r. Test s?ras?nda bu projenin Spark ve Kafka servisleri ge?ici olarak durdurulup yeniden ba?lat?l?r. Di?er canl? deneyler s?rerken ?al??t?rmay?n.
+Aşağıdaki genişletilmiş test proje servislerini geçici olarak durdurur. Devam eden deney varken çalıştırmayın. `docker compose stop` kalıcı veriyi korur.
 
 ```bash
+python -m control.outage
+python -m control.side_test
 python -m streaming.integration --restart --outage
-```
-
-Normal durdurma ve yeniden ba?latma kal?c? verileri korur.
-
-```bash
 docker compose stop
-docker compose up -d --wait --wait-timeout 150
+docker compose up -d --wait --wait-timeout 180
 ```
-
-[Ak???n teknik a??klamas?, topic g?revleri, ger?ek ?rnekler, hata y?netimi ve s?n?rlamalar](docs/streaming.md)
 
 ## Pilot ve S1
 
@@ -280,7 +285,7 @@ python experiments.py --scenarios S1 S2 --seeds 101 202
 python experiments.py --scenarios S3 --seeds 303 --control fixed
 ```
 
-Desteklenen tek kontrol yöntemi `fixed` seçeneğidir. Her çağrı `outputs/experiments/run_.../` altında yeni bir dizin açar. Toplu deneydeki bireysel koşular da bu dizinin altındadır. Eski deneyler korunur.
+`--control fixed`, `--control threshold` ve eşli karşılaştırma için `--control both` desteklenir. Her çağrı `outputs/experiments/run_.../` altında yeni bir dizin açar. Toplu deneydeki bireysel koşular da bu dizinin altındadır. Eski deneyler korunur.
 
 | Dosya | İçerik |
 | --- | --- |

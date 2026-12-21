@@ -10,7 +10,7 @@
   "partitions": 3,
   "retention_ms": 86400000,
   "window_seconds": 10,
-  "trigger_seconds": 2,
+  "trigger_seconds": 1,
   "batch_limit": 6000,
   "approaches": {
     "K1": {"143308542#8": "main_forward", "670062907#6": "main_reverse", "-52081075#2": "newton", "142575674#3": "leibniz"},

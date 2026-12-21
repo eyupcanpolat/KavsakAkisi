@@ -1,0 +1,1 @@
+"""Kapalı çevrim sinyal denetimi."""

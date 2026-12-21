@@ -63,7 +63,7 @@ def record_lanes(writer, second, junction, lanes, previous):
         previous[lane] = current
 
 
-def observe(config, output, gui=False, stream=None, rate=None, on_window=None):
+def observe(config, output, gui=False, stream=None, rate=None, on_window=None, controller=None):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
@@ -77,6 +77,8 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None):
         if not lanes[name]:
             raise ValueError(f"{name}: otomobil şeridi bulunamadı.")
 
+    if controller:
+        controller.setup()
     event = config.get("demand", {}).get("incident")
     closure = LaneClosure(event, output.parent, gui, stream) if event else None
     arrived = departed = teleports = 0
@@ -97,6 +99,8 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None):
                 closure.update(step)
             traci.simulationStep()
             second = int(traci.simulation.getTime())
+            if controller:
+                controller.step(second)
             arrived += traci.simulation.getArrivedNumber()
             departed += traci.simulation.getDepartedNumber()
             teleports += traci.simulation.getStartingTeleportNumber()
@@ -127,7 +131,11 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None):
     return trace, arrived, departed, teleports
 
 
-def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None):
+def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED):
+    if control not in (FIXED,"threshold"):
+        raise ValueError(control)
+    run_start = time.monotonic()
+    kafka = kafka or control == "threshold"
     folder.mkdir(parents=True, exist_ok=True)
     binary = "sumo-gui" if gui else "sumo"
     if os.name == "nt":
@@ -155,19 +163,38 @@ def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_
         connection = nullcontext()
         if kafka:
             from streaming.producer import session
-            connection = session(folder, scenario or "pilot", config)
+            connection = session(folder, scenario or "pilot", dict(config, control_method=control))
         with connection as stream:
-            trace, arrived, departed, teleports = observe(
-                config, folder / "junctions.csv", gui, stream, rate, on_window)
+            controller = None
+            if control == "threshold":
+                from control.controller import Controller
+                controller = Controller(stream, config["signals"], folder)
+                on_window = controller.boundary
+            error = None
+            try:
+                trace, arrived, departed, teleports = observe(
+                    config, folder / "junctions.csv", gui, stream, rate, on_window, controller)
+            except BaseException as exc:
+                error = repr(exc)
+                raise
+            finally:
+                if controller:
+                    controller.finish(error)
     finally:
         traci.close()
     if "planned" in config:
         save_summary(folder, config, arrived, departed, teleports)
+    if control == "threshold":
+        path = folder / "control.json"
+        summary = json.loads(path.read_text(encoding="utf8"))
+        summary["run_elapsed_s"] = time.monotonic() - run_start
+        path.write_text(json.dumps(summary,indent=2),encoding="utf8")
     return trace, arrived
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--control", choices=[FIXED,"threshold"], default=FIXED)
     parser.add_argument("--gui", action="store_true", help="SUMO penceresini göster")
     parser.add_argument("--kafka", action="store_true", help="TraCI ölçümlerini Kafka'ya aktar")
     parser.add_argument("--speed", type=float, help="Gerçek saniyede hedef simülasyon saniyesi")
@@ -192,7 +219,10 @@ if __name__ == "__main__":
     elif args.replay:
         settings, folder = replay(args.replay)
     scenario = args.scenario or (args.replay.resolve().parents[1].name if args.replay else "pilot")
-    visits, total = run(settings, folder, args.gui, kafka=args.kafka, scenario=scenario, rate=args.speed)
+    if args.control == "threshold" and not (args.scenario or args.replay):
+        from scenario import new_folder
+        folder = new_folder(folder / "adaptive")
+    visits, total = run(settings, folder, args.gui, kafka=args.kafka, scenario=scenario, rate=args.speed, control=args.control)
     if args.scenario or args.replay:
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         print(f"Planlanan: {summary['planned']} | Giren: {summary['departed']} | "

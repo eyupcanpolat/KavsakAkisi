@@ -1,6 +1,9 @@
 **
 !requirements*.txt
 !*.py
+!control/
+!control/*.py
+!control/network.json
 !streaming/
 !streaming/*.py
 !spark/

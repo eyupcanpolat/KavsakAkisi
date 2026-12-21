@@ -13,8 +13,8 @@ from pathlib import Path
 
 from metrics import junction_metrics, read_junctions, throughput
 from pilot import FIXED, ROOT, SUMO_DIR, run
-from report import write_report
-from scenario import new_folder, prepare_scenario
+from report import write_report, paired_report
+from scenario import new_folder, prepare_scenario, replay
 
 SCENARIOS = {p.stem: p for p in sorted((ROOT / "config/scenarios").glob("*.json"))}
 KEYS = ["scenario", "seed", "control"]
@@ -104,7 +104,9 @@ def breakdown(folder, config, key, boundaries):
 
 
 def batch(scenarios, seeds, control=FIXED, outputs=ROOT / "outputs"):
-    if control != FIXED:
+    if control == "both":
+        return paired(scenarios, seeds, outputs)
+    if control not in (FIXED,"threshold"):
         raise ValueError("Desteklenmeyen kontrol yöntemi.")
     base = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
     target = new_folder(outputs / "experiments")
@@ -142,8 +144,10 @@ def batch(scenarios, seeds, control=FIXED, outputs=ROOT / "outputs"):
                              config_sha256=digest(folder / "config.json"),
                              routes_sha256=digest(folder / config["routes"]))
                 with (folder / "run.log").open("w", encoding="utf-8") as log, contextlib.redirect_stdout(log):
-                    run(config, folder)
+                    run(config, folder, control=control, scenario=name)
                 metrics = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+                if control == "threshold":
+                    metrics.update(control_metrics(folder))
                 times, lanes = breakdown(folder, config, key, boundaries)
                 periods.extend(times)
                 junctions.extend(lanes)
@@ -163,14 +167,88 @@ def batch(scenarios, seeds, control=FIXED, outputs=ROOT / "outputs"):
     write_csv(target / "periods.csv", periods, KEYS + ["start_s", "end_s"])
     write_csv(target / "junctions_summary.csv", junctions, KEYS + ["junction", "scope", "start_s", "end_s"])
     write_report(target, manifest, runs, summary, comparisons, periods, junctions)
+    if control == "threshold":
+        from control.results import summarize as control_report
+        control_report(target)
     return target, all(r["status"] == "ok" for r in runs)
+
+
+def control_metrics(folder):
+    data = json.loads((folder/"control.json").read_text())
+    if not data["success"] or data["timeouts"]:
+        raise RuntimeError("Kontrol tamamlanmadı")
+    return {k:data[k] for k in ("decisions","requests","changes","timeouts","elapsed_s","rejected")}
+
+
+def pair_job(args):
+    name, seed, target, base = args
+    pair = []
+    source = None
+    for method in (FIXED,"threshold"):
+        entry = dict(scenario=name, seed=seed, control=method, status="failed")
+        try:
+            if method == FIXED:
+                config, source = prepare_scenario(dict(base,seed=seed),SCENARIOS[name],target)
+                folder = source
+            else:
+                if source is None:
+                    raise RuntimeError("Sabit koşu girdileri üretilemedi")
+                config, folder = replay(source)
+            entry.update(folder=folder.relative_to(target).as_posix(),
+                         network_sha256=digest(SUMO_DIR/config["network"]),
+                         config_sha256=digest(folder/"config.json"),
+                         routes_sha256=digest(folder/config["routes"]),
+                         demand_sha256=hashlib.sha256(json.dumps(config["demand"],sort_keys=True).encode()).hexdigest(),
+                         incident_sha256=hashlib.sha256(json.dumps(config["demand"].get("incident"),sort_keys=True).encode()).hexdigest())
+            if pair and any(entry[k]!=pair[0][k] for k in entry if k.endswith("_sha256")):
+                raise ValueError("Girdiler farklı")
+            print(name,seed,method,folder,flush=True)
+            with (folder/"run.log").open("w",encoding="utf8") as log, contextlib.redirect_stdout(log):
+                run(config,folder,control=method,scenario=name,kafka=True)
+            entry.update(json.loads((folder/"summary.json").read_text()))
+            entry.update(control_metrics(folder) if method=="threshold" else {"changes":0})
+            entry["status"]="ok"
+        except Exception as exc:
+            entry.update(error=repr(exc))
+            print(entry,flush=True)
+        pair.append(entry)
+        write_csv(target/f"{name}-{seed}.csv",pair,KEYS+["status","error"])
+    return pair
+
+
+def paired(scenarios, seeds, outputs):
+    target = new_folder(outputs/"experiments")
+    base = json.loads((ROOT/"config/pilot.json").read_text())
+    return complete_pairs(target, scenarios, seeds, base, [])
+
+
+def complete_pairs(target, scenarios, seeds, base, runs):
+    from concurrent.futures import ProcessPoolExecutor
+    from control.results import summarize as control_report
+    completed = {(r["scenario"],r["seed"]) for r in runs}
+    pending = [(n,s,target,base) for s in seeds for n in scenarios if (n,s) not in completed]
+    # İlk tohum bittikten sonra diğer eşleşmeler aynı Spark partisini paylaşabilir.
+    groups = [[job for job in pending if job[1]==seeds[0]],
+              [job for job in pending if job[1]!=seeds[0]]]
+    for jobs in filter(bool,groups):
+        with ProcessPoolExecutor(max_workers=min(6,len(jobs))) as pool:
+            for pair in pool.map(pair_job,jobs):
+                runs.extend(pair)
+                write_csv(target/"runs.csv",runs,KEYS+["status","error"])
+                (target/"manifest.json").write_text(json.dumps(dict(scenarios=scenarios,seeds=seeds,
+                    base=base,runs=runs),indent=2),encoding="utf8")
+                paired_report(target,runs)
+                control_report(target)
+        if any(r["status"]!="ok" for r in runs):
+            return target,False
+    return target,True
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenarios", nargs="+", choices=SCENARIOS, default=["S1", "S2", "S3"])
     parser.add_argument("--seeds", nargs="+", type=int, default=[101, 202, 303])
-    parser.add_argument("--control", choices=[FIXED], default=FIXED)
+    parser.add_argument("--control", choices=[FIXED,"threshold","both"], default=FIXED)
     args = parser.parse_args()
     if any(not 0 <= s <= 2147483647 for s in args.seeds):
         parser.error("Tohum 0 ile 2147483647 arasında olmalı.")

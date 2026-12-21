@@ -96,3 +96,27 @@ def write_report(target, manifest, runs, summary, comparisons, periods, junction
                   "Saniyelik hız örnekleri kısa duruşları kaçırabilir. Akış hesabı varış zamanını kullanır ve sağ sınırı dışlar.",
                   "Tek gözlemde örnek sapma, sıfır referansta yüzde değişim tanımsızdır. Eksik değerler — ile gösterilir."])
     (target / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def paired_report(target,runs):
+    metrics = ["mean_waiting_s","mean_duration_s","mean_time_loss_s","mean_queue_vehicles",
+               "max_queue_vehicles","mean_speed_m_s","mean_occupancy_pct","active_veh_h","full_veh_h",
+               "total_stops","co2_total_kg","arrived","unfinished","teleports","changes"]
+    names = dict(LABELS,changes="Plan değişimi")
+    lines = ["# Sabit ve eşik tabanlı kontrol", "",
+             "Yalnız aynı girdilerle tamamlanan çiftler. Fark, eşik ortalaması eksi sabit ortalaması.",
+             "Talep sentetiktir. CO₂ model tahminidir. Trafik süreleri simülasyon saniyesidir."]
+    for scenario in sorted({r["scenario"] for r in runs}):
+        pairs = [(a,b) for a,b in zip(runs[::2],runs[1::2]) if a["scenario"]==scenario and
+                 a["status"]==b["status"]=="ok" and a["seed"]==b["seed"]]
+        rows = []
+        for k in metrics:
+            valid = [(a[k],b[k]) for a,b in pairs if a[k] is not None and b[k] is not None]
+            if valid:
+                x,y = map(st.mean,zip(*valid))
+                rows.append([names[k],len(valid),fmt(x),fmt(y),fmt(y-x)])
+        table(lines,scenario,["Ölçüm","Çift","Sabit","Eşik","Fark"],rows)
+    for r in runs:
+        if r["status"]!="ok":
+            lines.append(f"- {r['scenario']} {r['seed']} {r['control']} başarısız. {r['error']}")
+    (target/"report.md").write_text("\n".join(lines)+"\n",encoding="utf8")

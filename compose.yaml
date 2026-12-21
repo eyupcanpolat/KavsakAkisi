@@ -52,6 +52,20 @@ services:
       retries: 24
     stop_grace_period: 30s
 
+  decision:
+    image: kavsakakisi-decision:1.0.0
+    build: {context: ., dockerfile: docker/Dockerfile, target: client}
+    command: ["python", "-m", "control.decision_service"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/decision-ready').st_mtime < 6"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 25s
+    environment: *network
+    depends_on:
+      topics: {condition: service_completed_successfully}
+
   simulation:
     image: kavsakakisi-simulation:1.0.0
     profiles: [simulation]

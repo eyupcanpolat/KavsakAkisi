@@ -1,0 +1,13 @@
+{
+  "medium_enter": 0.35, "medium_exit": 0.22,
+  "high_enter": 0.70, "high_exit": 0.50,
+  "queue_per_lane": 4, "vehicle_space_m": 7.5,
+  "occupancy_pct": 40, "starvation_s": 55, "blocked_pct": 60,
+  "consecutive": 2, "min_interval_s": 90,
+  "timeout_s": 45, "ttl_s": 30, "idle_s": 900,
+  "plans": {
+    "K1": {"limits": [16,28], "phases": [0,6], "fixed": [22,22], "main": [28,16], "side": [16,28]},
+    "K2": {"limits": [11,19], "phases": [3,6,9], "fixed": [15,15,15], "main": [17,11,17], "side": [13,19,13]},
+    "K3": {"limits": [16,28], "phases": [0,6], "fixed": [22,22], "main": [28,16], "side": [16,28]}
+  }
+}

@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir -r requirements-streaming.txt
 FROM base AS client
 COPY config config
 COPY streaming streaming
+COPY control control
 CMD ["python", "-m", "streaming.topics"]
 
 FROM base AS simulation
@@ -15,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libx11-6 libxext6 libxrender1 libgl1 libexpat1 libatomic1 && sumo --version
 COPY config config
 COPY streaming streaming
+COPY control control
 COPY *.py ./
 COPY examples examples
 ENTRYPOINT ["python", "pilot.py"]

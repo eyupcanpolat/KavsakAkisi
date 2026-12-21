@@ -77,7 +77,7 @@ class Sender:
 class TrafficStream:
     def __init__(self, scenario, config, broker=BROKER):
         self.base = dict(schema_version=1, run_id=uuid.uuid4().hex, scenario=scenario,
-                         seed=config["seed"], control_method="fixed", total_steps=config["seconds"])
+                         seed=config["seed"], control_method=config.get("control_method","fixed"), total_steps=config["seconds"])
         self.second = self.raw = self.events = 0
         self.sender = Sender(broker)
 
