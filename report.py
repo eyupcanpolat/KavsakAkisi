@@ -103,8 +103,10 @@ def paired_report(target,runs):
                "max_queue_vehicles","mean_speed_m_s","mean_occupancy_pct","active_veh_h","full_veh_h",
                "total_stops","co2_total_kg","arrived","unfinished","teleports","changes"]
     names = dict(LABELS,changes="Plan değişimi")
-    lines = ["# Sabit ve eşik tabanlı kontrol", "",
-             "Yalnız aynı girdilerle tamamlanan çiftler. Fark, eşik ortalaması eksi sabit ortalaması.",
+    method = "MADQN" if any(r["control"]=="madqn" for r in runs) else "Eşik"
+    title = "Sabit ve MADQN" if method=="MADQN" else "Sabit ve eşik tabanlı kontrol"
+    lines = ["# "+title, "",
+             f"Yalnız aynı girdilerle tamamlanan çiftler. Fark, {method} ortalaması eksi sabit ortalaması.",
              "Talep sentetiktir. CO₂ model tahminidir. Trafik süreleri simülasyon saniyesidir."]
     for scenario in sorted({r["scenario"] for r in runs}):
         pairs = [(a,b) for a,b in zip(runs[::2],runs[1::2]) if a["scenario"]==scenario and
@@ -115,7 +117,7 @@ def paired_report(target,runs):
             if valid:
                 x,y = map(st.mean,zip(*valid))
                 rows.append([names[k],len(valid),fmt(x),fmt(y),fmt(y-x)])
-        table(lines,scenario,["Ölçüm","Çift","Sabit","Eşik","Fark"],rows)
+        table(lines,scenario,["Ölçüm","Çift","Sabit",method,"Fark"],rows)
     for r in runs:
         if r["status"]!="ok":
             lines.append(f"- {r['scenario']} {r['seed']} {r['control']} başarısız. {r['error']}")

@@ -9,6 +9,8 @@ __pycache__/
 .idea/
 outputs/
 checkpoints/
+*.pt
+*.pth
 spark-warehouse/
 *.log
 *.sqlite*

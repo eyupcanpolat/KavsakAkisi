@@ -1,0 +1,52 @@
+{
+  "seed": 731,
+  "train": [
+    411,
+    412,
+    413,
+    414,
+    415,
+    416,
+    417,
+    418
+  ],
+  "validation": [
+    511,
+    512
+  ],
+  "scenarios": [
+    "S1",
+    "side",
+    "main",
+    "balanced",
+    "switch",
+    "S2",
+    "burst",
+    "low",
+    "S3"
+  ],
+  "batch": 16,
+  "capacity": 4096,
+  "gamma": 0.85,
+  "lr": 0.001,
+  "epsilon": 1.0,
+  "decay": 0.99,
+  "floor": 0.05,
+  "sync": 32,
+  "clip": 5,
+  "reward": {
+    "queue": 0.8,
+    "queue_scale": 10,
+    "delay": 0.8,
+    "delay_scale": 30,
+    "flow": 0.12,
+    "flow_scale": 30,
+    "change": 0.025,
+    "side": 0.25,
+    "side_limit": 55,
+    "cycle": true,
+    "tail_scale": 5
+  },
+  "explore_episodes": 50,
+  "checkpoint_every": 10
+}

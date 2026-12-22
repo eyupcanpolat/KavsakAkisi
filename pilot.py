@@ -63,7 +63,12 @@ def record_lanes(writer, second, junction, lanes, previous):
         previous[lane] = current
 
 
-def observe(config, output, gui=False, stream=None, rate=None, on_window=None, controller=None):
+def observe(*args, **kwargs):
+    return next(simulation(*args, **kwargs))
+
+
+def simulation(config, output, gui=False, stream=None, rate=None, on_window=None, controller=None,
+               learning=None):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
@@ -79,6 +84,8 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None, c
 
     if controller:
         controller.setup()
+    if learning:
+        learning.setup(lanes)
     event = config.get("demand", {}).get("incident")
     closure = LaneClosure(event, output.parent, gui, stream) if event else None
     arrived = departed = teleports = 0
@@ -98,9 +105,19 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None, c
             if closure:
                 closure.update(step)
             traci.simulationStep()
+            if learning and learning.fast:
+                # Aynı simülasyon, yalnız eğitimde gereken abonelikler ve olaylar.
+                second = step+1
+                learning.apply(second)
+                learning.sample(second)
+                if second % 90 == 0 and second < config["seconds"]:
+                    yield second
+                continue
             second = int(traci.simulation.getTime())
             if controller:
                 controller.step(second)
+            if learning:
+                learning.apply(second)
             arrived += traci.simulation.getArrivedNumber()
             departed += traci.simulation.getDepartedNumber()
             teleports += traci.simulation.getStartingTeleportNumber()
@@ -120,6 +137,10 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None, c
                                    (cars, halted, speed, waiting, occupancy), lanes[name],
                                    bool(closure and closure.active))
                 queues.append(f"{name}: {halted}")
+            if learning:
+                learning.sample(second)
+                if second % 90 == 0 and second < config["seconds"]:
+                    yield second
             if stream and on_window:
                 stream.window_boundary(second, on_window)
             if rate:
@@ -128,15 +149,10 @@ def observe(config, output, gui=False, stream=None, rate=None, on_window=None, c
                 print(f"{second:3d} sn | Duran araçlar | " + " | ".join(queues))
     if closure and closure.active:
         closure.update(config["seconds"])
-    return trace, arrived, departed, teleports
+    yield None if learning and learning.fast else (trace, arrived, departed, teleports)
 
 
-def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED):
-    if control not in (FIXED,"threshold"):
-        raise ValueError(control)
-    run_start = time.monotonic()
-    kafka = kafka or control == "threshold"
-    folder.mkdir(parents=True, exist_ok=True)
+def sumo_command(config, folder, gui, rate):
     binary = "sumo-gui" if gui else "sumo"
     if os.name == "nt":
         binary += ".exe"
@@ -155,7 +171,21 @@ def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_
                     "--emission-output.precision", "6"]
     if gui:
         command += ["--start", "--delay", "0" if rate else "100", "--quit-on-end"]
-    traci.start(command)
+    return command
+
+
+def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED, model=None):
+    if control == "madqn":
+        if kafka or on_window:
+            raise ValueError("MADQN doğrudan TraCI ile çalışır. Kafka seçeneğini kaldırın.")
+        from rl.evaluate import evaluate
+        return evaluate(config, folder, model, gui, rate)
+    if control not in (FIXED,"threshold"):
+        raise ValueError(control)
+    run_start = time.monotonic()
+    kafka = kafka or control == "threshold"
+    folder.mkdir(parents=True, exist_ok=True)
+    traci.start(sumo_command(config, folder, gui, rate))
     try:
         if gui:
             view = traci.gui.getIDList()[0]
@@ -194,7 +224,8 @@ def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--control", choices=[FIXED,"threshold"], default=FIXED)
+    parser.add_argument("--control", choices=[FIXED,"threshold","madqn"], default=FIXED)
+    parser.add_argument("--model", type=Path)
     parser.add_argument("--gui", action="store_true", help="SUMO penceresini göster")
     parser.add_argument("--kafka", action="store_true", help="TraCI ölçümlerini Kafka'ya aktar")
     parser.add_argument("--speed", type=float, help="Gerçek saniyede hedef simülasyon saniyesi")
@@ -204,6 +235,11 @@ if __name__ == "__main__":
     mode.add_argument("--replay", type=Path, help="Önceki deney klasörünü yeniden çalıştır")
     parser.add_argument("--seed", type=int, help="Rastgele tohum")
     args = parser.parse_args()
+    if args.control == "madqn":
+        if not args.model or not args.model.is_file():
+            parser.error("MADQN için --model ile mevcut bir checkpoint belirtin.")
+        if not (args.scenario or args.replay) or args.kafka:
+            parser.error("MADQN için --scenario veya --replay kullanın. --kafka desteklenmiyor.")
     if args.speed is not None and (not math.isfinite(args.speed) or args.speed <= 0):
         parser.error("Hız pozitif ve sonlu olmalı.")
     settings = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
@@ -222,7 +258,7 @@ if __name__ == "__main__":
     if args.control == "threshold" and not (args.scenario or args.replay):
         from scenario import new_folder
         folder = new_folder(folder / "adaptive")
-    visits, total = run(settings, folder, args.gui, kafka=args.kafka, scenario=scenario, rate=args.speed, control=args.control)
+    visits, total = run(settings, folder, args.gui, kafka=args.kafka, scenario=scenario, rate=args.speed, control=args.control, model=args.model)
     if args.scenario or args.replay:
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
         print(f"Planlanan: {summary['planned']} | Giren: {summary['departed']} | "

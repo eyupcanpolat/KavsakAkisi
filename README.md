@@ -36,6 +36,26 @@ python -m unittest discover -s tests -v
 
 Varsayılan tohum 101'dir. Pencereli koşuda SUMO otomatik başlar ve deney sonunda kapanır. TraCI bağlantısı kurulurken kısa bir yeniden deneme mesajı görülebilir.
 
+## İsteğe bağlı MADQN
+
+Üç bağımsız Double DQN ajanı mevcut TraCI ölçümlerinden ve güvenli 90 saniyelik sinyal planlarından yararlanır. Bu modül doğrudan SUMO ile çalışır. Eski komutlar PyTorch gerektirmez. [Kurulum, gözlemler, ödül ve doğrulama](docs/madqn.md).
+
+```bash
+source .venv/Scripts/activate
+python -m pip install -r requirements-rl.txt
+python -m rl.train --episodes 12 --device cpu --output outputs/rl/deneme
+python pilot.py --control madqn --scenario S2 --seed 511 --model outputs/rl/deneme/last.pt --gui --speed 10
+python experiments.py --control fixed-madqn --seeds 511 --model outputs/rl/deneme/last.pt
+```
+
+### MADQN davranış deneyi
+
+[50 bölümlük pilot ve teşhis yöntemi](docs/madqn-study.md) eski modeli, yeni modeli ve sabit referansları aynı girdilerle karşılaştırır. Altı yardımcı trafik profili `config/diagnostics` altında tutulur. Bunlar resmi S1–S3 senaryolarına eklenmez. Eğitim için `config/madqn50.json` kullanılır. Keşifsiz 511 ve 512 doğrulamasının [ayrıntılı sonuçları](docs/madqn-results.md) ayrı rapordadır.
+
+### Ortak öğrenme ortamı ve 100 bölümlük pilot
+
+[Deney protokolü ve teknik denetim](docs/madqn-protocol.md) · [Kavşaklar, checkpoint seçimi ve ölçümler](docs/madqn100.md). Kayıtlı modeller kendi gözlem sürümleriyle yüklenir. S1–S3 ile ek profiller ayrı değerlendirilir.
+
 ## Trafik izleme merkezi
 
 [Canlı trafik](http://127.0.0.1:3301/d/ka-live/canli-trafik-merkezi?kiosk) · [Deney karşılaştırması](http://127.0.0.1:3301/d/ka-compare/deney-karsilastirmasi?kiosk) · [Sistem performansı](http://127.0.0.1:3301/d/ka-system/sistem-performansi?kiosk)
@@ -292,7 +312,7 @@ python experiments.py --scenarios S1 S2 --seeds 101 202
 python experiments.py --scenarios S3 --seeds 303 --control fixed
 ```
 
-`--control fixed`, `--control threshold` ve eşli karşılaştırma için `--control both` desteklenir. Her çağrı `outputs/experiments/run_.../` altında yeni bir dizin açar. Toplu deneydeki bireysel koşular da bu dizinin altındadır. Eski deneyler korunur.
+`--control fixed`, `--control threshold`, `--control madqn` ve eşli karşılaştırma için `--control both` veya `--control fixed-madqn` desteklenir. Her çağrı `outputs/experiments/run_.../` altında yeni bir dizin açar. Toplu deneydeki bireysel koşular da bu dizinin altındadır. Eski deneyler korunur.
 
 | Dosya | İçerik |
 | --- | --- |
