@@ -90,8 +90,9 @@ def archive(root, manifest, entry, line):
                 and producer["produced"]==producer["acknowledged"] and all(producer[k]==v for k,v in identity.items()))
         identity["run_id"] = producer["run_id"]
     else:
-        require(entry["control"] in ("fixed","madqn"))
-        if entry["control"]=="madqn":
+        require(entry["control"] in ("fixed","madqn","qmix","mappo"))
+        if entry["control"] in ("madqn","qmix","mappo"):
+            require(load(folder/"policy.json").get("algorithm","madqn")==entry["control"])
             require(load(folder/"policy.json")["model_sha256"]==entry["model_sha256"]==line["model_sha256"])
         identity["run_id"] = "archive-"+digest([root.name,entry["folder"]])[:32]
     rows = list(reports(folder,identity,config["seconds"])) if entry["control"]=="threshold" else []

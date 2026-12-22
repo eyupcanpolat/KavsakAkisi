@@ -355,3 +355,7 @@ Saniyelik emisyon çıktısında varış hareketi eksik olabildiğinden toplamı
 ## Yol ağı
 
 [Eclipse SUMO 1.29.0](https://pypi.org/project/eclipse-sumo/1.29.0/) ile gelen `tools/game/DRT/osm.net.xml` kullanılır. XML başlığına göre ağ 26 Şubat 2019'da dönüştürülmüştür. Harita verisi [© OpenStreetMap katkıda bulunanları, ODbL](https://www.openstreetmap.org/copyright).
+
+## QMIX ve MAPPO
+
+[Ortak ortam, matematik, Git Bash komutları ve doğrulama](docs/team.md) yeni yöntemleri açıklar. PyTorch isteğe bağlıdır. `python -m rl.team_pilot` mevcut MADQN arşivlerini kullanan iki CPU pilotunu ve seçimi yürütür. `pilot.py` için `--control qmix` veya `--control mappo` ile `--model` gerekir. `experiments.py` eşleştirilmiş deneyler için `fixed-qmix` ve `fixed-mappo` seçeneklerini kabul eder. [Doğrulama durumu](docs/team-results.md) ölçülen sonuçları ve eksikleri listeler.

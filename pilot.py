@@ -19,6 +19,7 @@ from metrics import save_summary
 ROOT = Path(__file__).resolve().parent
 SUMO_DIR = Path(sumo.SUMO_HOME)
 FIXED = "fixed"
+LEARNED = ("madqn","qmix","mappo")
 
 
 def start_fixed(signal):
@@ -175,11 +176,11 @@ def sumo_command(config, folder, gui, rate):
 
 
 def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED, model=None):
-    if control == "madqn":
+    if control in LEARNED:
         if kafka or on_window:
-            raise ValueError("MADQN doğrudan TraCI ile çalışır. Kafka seçeneğini kaldırın.")
+            raise ValueError("Öğrenilmiş politika doğrudan TraCI ile çalışır. Kafka seçeneğini kaldırın.")
         from rl.evaluate import evaluate
-        return evaluate(config, folder, model, gui, rate)
+        return evaluate(config, folder, model, gui, rate, algorithm=control)
     if control not in (FIXED,"threshold"):
         raise ValueError(control)
     run_start = time.monotonic()
@@ -224,7 +225,7 @@ def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--control", choices=[FIXED,"threshold","madqn"], default=FIXED)
+    parser.add_argument("--control", choices=[FIXED,"threshold",*LEARNED], default=FIXED)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--gui", action="store_true", help="SUMO penceresini göster")
     parser.add_argument("--kafka", action="store_true", help="TraCI ölçümlerini Kafka'ya aktar")
@@ -235,15 +236,17 @@ if __name__ == "__main__":
     mode.add_argument("--replay", type=Path, help="Önceki deney klasörünü yeniden çalıştır")
     parser.add_argument("--seed", type=int, help="Rastgele tohum")
     args = parser.parse_args()
-    if args.control == "madqn":
+    if args.control in LEARNED:
         if not args.model or not args.model.is_file():
-            parser.error("MADQN için --model ile mevcut bir checkpoint belirtin.")
+            parser.error("Öğrenilmiş politika için --model ile mevcut bir checkpoint belirtin.")
         if not (args.scenario or args.replay) or args.kafka:
-            parser.error("MADQN için --scenario veya --replay kullanın. --kafka desteklenmiyor.")
+            parser.error("Öğrenilmiş politika için --scenario veya --replay kullanın. --kafka desteklenmiyor.")
     if args.speed is not None and (not math.isfinite(args.speed) or args.speed <= 0):
         parser.error("Hız pozitif ve sonlu olmalı.")
     settings = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
     folder = ROOT / "outputs"
+    if args.control in ("qmix","mappo") and args.seed is None and not args.replay:
+        args.seed = 511
     if args.seed is not None:
         if args.replay:
             parser.error("--replay kayıtlı tohumu kullanır.")

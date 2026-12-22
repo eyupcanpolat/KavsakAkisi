@@ -87,8 +87,12 @@ def networks(method):
     return d["config"]["reward"],team,digest(path)
 
 
-def simulate(method,c,f):
-    weights,team,model = networks(method)
+def simulate(method,c,f,policy=None):
+    if policy is None:
+        weights,team,model = networks(method)
+    else:
+        weights,local,model = policy
+        team = None
     records = []
     with closing(Corridor(weights,fast=True)) as env, torch.no_grad():
         obs,info = env.reset(c,f)
@@ -97,7 +101,9 @@ def simulate(method,c,f):
             for j in AGENTS:
                 mask = info["masks"][j]
                 q = None
-                if team:
+                if policy is not None:
+                    choices[j],q = local.decide(j,obs[j],mask)
+                elif team:
                     agent = team[j]
                     q = agent.online(agent.tensor(obs[j])).tolist()
                     choices[j] = agent.choose(obs[j],mask)
@@ -110,6 +116,9 @@ def simulate(method,c,f):
             if term or trunc:
                 break
     audit(dict(method="network",decisions=records))
+    if policy is not None and local.categorical:
+        for r in records:
+            r["probabilities"] = r.pop("q")
     active = c["demand"]["demand_seconds"]
     return dict(**trip_metrics(f/"trips.xml",c["planned"],active),queue=env.queue_sum/(3*active),
                 teleports=env.teleports,decisions=records,model=model)

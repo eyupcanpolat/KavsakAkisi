@@ -1,5 +1,6 @@
 """SUMO yolculukları, araç hareketleri ve kavşak ölçümleri."""
 import csv
+import math
 import json
 import statistics as st
 import xml.etree.ElementTree as ET
@@ -113,6 +114,13 @@ def save_summary(folder, config, arrived, departed, teleports):
         "mean_duration_s": mean([float(t.get("duration")) for t in finished]),
         "mean_time_loss_s": mean([float(t.get("timeLoss")) for t in finished]),
     }
+    by_route = {True:[],False:[]}
+    for trip in finished:
+        side = trip.get("id").removeprefix("extra.").split(".")[0] in {"newton","studio","damm"}
+        by_route[side].append(float(trip.get("waitingTime")))
+    waits = sorted(by_route[True]+by_route[False])
+    summary.update(main_wait_s=mean(by_route[False]),side_wait_s=mean(by_route[True]),
+                   p95_wait_s=waits[math.ceil(.95*len(waits))-1] if waits else None)
     active = config["demand"]["demand_seconds"]
     rows = read_junctions(folder)
     if len(rows) != config["seconds"] * len(config["signals"]):

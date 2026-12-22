@@ -4,6 +4,7 @@ from collections import defaultdict
 
 
 LABELS = {
+    "p95_wait_s":"P95 bekleme (sn)", "main_wait_s":"Ana bekleme (sn)", "side_wait_s":"Yan bekleme (sn)",
     "planned": "Planlanan araç", "departed": "Giren araç", "arrived": "Varan araç",
     "unfinished": "Tamamlanmayan", "completion_pct": "Tamamlanma (%)",
     "mean_waiting_s": "Bekleme (sn/araç)", "mean_duration_s": "Seyahat (sn/araç)",
@@ -102,9 +103,11 @@ def paired_report(target,runs):
     metrics = ["mean_waiting_s","mean_duration_s","mean_time_loss_s","mean_queue_vehicles",
                "max_queue_vehicles","mean_speed_m_s","mean_occupancy_pct","active_veh_h","full_veh_h",
                "total_stops","co2_total_kg","arrived","unfinished","teleports","changes"]
+    metrics.extend(k for k in ("main_wait_s","side_wait_s","p95_wait_s")
+                   if all(k in r for r in runs if r["status"]=="ok"))
     names = dict(LABELS,changes="Plan değişimi")
-    method = "MADQN" if any(r["control"]=="madqn" for r in runs) else "Eşik"
-    title = "Sabit ve MADQN" if method=="MADQN" else "Sabit ve eşik tabanlı kontrol"
+    method = next((r["control"].upper() for r in runs if r["control"] in ("madqn","qmix","mappo")), "Eşik")
+    title = "Sabit ve "+method if method!="Eşik" else "Sabit ve eşik tabanlı kontrol"
     lines = ["# "+title, "",
              f"Yalnız aynı girdilerle tamamlanan çiftler. Fark, {method} ortalaması eksi sabit ortalaması.",
              "Talep sentetiktir. CO₂ model tahminidir. Trafik süreleri simülasyon saniyesidir."]

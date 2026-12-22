@@ -33,8 +33,17 @@ def verify(folder):
         if e["status"]!="ok":
             continue
         path=folder/e["folder"]
-        producer=json.loads((path/"producer.json").read_text())
-        expected[producer["run_id"]]=(path,e,producer)
+        if (path/"producer.json").exists():
+            producer=json.loads((path/"producer.json").read_text())
+            expected[producer["run_id"]]=(path,e,producer)
+        else:
+            from monitoring.history import digest
+            check(e["control"] in ("fixed","madqn","qmix","mappo"),e["control"])
+            if e["control"]!="fixed":
+                policy=json.loads((path/"policy.json").read_text())
+                check(policy.get("algorithm","madqn")==e["control"] and
+                      policy["model_sha256"]==e["model_sha256"],e["folder"])
+            expected["archive-"+digest([folder.name,e["folder"]])[:32]]=(path,e,None)
     check(len(expected)>0,"Deney bulunamadı")
     results=query("SELECT * FROM traffic.results")
     archived={r["run_id"]:r for r in results}
@@ -54,6 +63,9 @@ def verify(folder):
                 flow="active_veh_h",velocity="mean_speed_m_s",stops="total_stops",co2="co2_total_kg",
                 arrived="arrived",unfinished="unfinished").items():
             check(result[field]==summary[source],(run,field))
+        if producer is None:
+            check(lookup.get((run,"result"))==1,run)
+            continue
         from streaming.schemas import CONFIG
         size=CONFIG["window_seconds"]
         windows=len(CONFIG["approaches"])*((producer["total_steps"]+size-1)//size)

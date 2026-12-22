@@ -16,7 +16,7 @@ GREEN = "#53D9A1"
 AMBER = "#FFBE55"
 RED = "#FF717B"
 PURPLE = "#AC9BFF"
-COLORS = {"K1":BLUE,"K2":PURPLE,"K3":"#58D2DB","Sabit":BLUE,"Eşik":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}
+COLORS = {"K1":BLUE,"K2":PURPLE,"K3":"#58D2DB","Sabit":BLUE,"Eşik":GREEN,"Yöntem":GREEN,"MADQN":PURPLE,"QMIX":AMBER,"MAPPO":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}
 
 
 def query(sql):
@@ -69,7 +69,7 @@ def panel(b,title,sql,pos,kind="table",color=BLUE,unit="none",values=None,desc="
             overrides.append(override(field,decimals=1))
         for field,width in (widths or {}).items():
             overrides.append(override(field,**{"custom.width":width}))
-        for field,colors in (("Yöntem",{"Sabit":BLUE,"Eşik":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}),
+        for field,colors in (("Yöntem",{"Sabit":BLUE,"Eşik":GREEN,"Yöntem":GREEN,"MADQN":PURPLE,"QMIX":AMBER,"MAPPO":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}),
                              ("Yoğunluk",LEVELS),("Durum",STATES),("Sonuç",{"Başarılı":GREEN,"Başarısız":RED})):
             overrides.append(override(field,mappings=mapping(colors),**{"color":dict(mode="thresholds"),
                 "custom.cellOptions":dict(type="color-text")}))
@@ -89,7 +89,7 @@ STATES={"Erişilebilir":GREEN,"Son kayıt":BLUE,"Akış var":GREEN,"Canlı":GREE
 RUNVAR = variable("run","Koşu","""SELECT 'latest' AS __value,'Son koşu' AS __text UNION ALL
 SELECT run_id,concat(scenario,' · ',controller,' · ',toString(seed),' · ',left(run_id,8))
 FROM (SELECT * FROM traffic.runs ORDER BY started DESC)""","latest","Son koşu")
-METHOD = "transform(controller,['fixed','threshold'],['Sabit','Eşik'],controller)"
+METHOD = "transform(controller,['fixed','threshold','madqn','qmix','mappo'],['Sabit','Eşik','MADQN','QMIX','MAPPO'],controller)"
 def shared(b, title, pos, fields, scope="summary", kind="table", colors=None, widths=None, desc=""):
     """Grafana Dashboard kaynağı ilk panelin dönüştürülmemiş yanıtını paylaşır."""
     source = not b["panels"]
@@ -158,28 +158,29 @@ def compare():
     b=board(1,variables)
     where=" AND ".join(filters)
     pairs=" AND ".join(filters[:3])
+    selected = "transform(${method:sqlstring},['MADQN','QMIX','MAPPO'],['madqn','qmix','mappo'],'threshold')"
     for i,(label,metric) in enumerate([("Bekleme","wait_pct"),("Kuyruk","queue_pct"),("CO₂","co2_pct")]):
         panel(b,label+"   /   sabite göre ortalama",(f"""SELECT
             multiIf(n=0,'Eşleşme yok',change<0,concat('İyileşme %',toString(-change)),
                     change>0,concat('Kötüleşme %',toString(change)),'Değişmedi') AS Özet
             FROM (SELECT count({metric}) AS n, round(avgOrNull({metric}),2) AS change
-                  FROM traffic.comparison WHERE {pairs} AND controller='threshold')"""),
-              (i*8,0,8,3),"stat",desc="Her geçerli çiftin yüzde değişiminin eşit ağırlıklı ortalaması. Sıfır referanslar dışarıda kalır.")
+                  FROM traffic.comparison WHERE {pairs} AND controller={selected})"""),
+              (i*8,0,8,3),"stat",desc="Tümü ve Sabit seçiminde Eşik karşılaştırılır. Her geçerli çiftin yüzde değişiminin eşit ağırlıklı ortalaması. Sıfır referanslar dışarıda kalır.")
         b["panels"][-1]["fieldConfig"]["defaults"]["mappings"]=[
             dict(type="regex",options=dict(pattern=f"^({word}.*)$",result=dict(color=color,text="$1",index=n)))
             for n,(word,color) in enumerate([("İyileşme",GREEN),("Kötüleşme",RED),("Değişmedi",BLUE)])]
     for i,(title,field) in enumerate([("Bekleme  ·  sn/araç","wait_s"),("Kuyruk  ·  araç","avg_queue"),("CO₂  ·  kg","co2")]):
         panel(b,title,f"""SELECT scenario AS Senaryo,round(avg(wait_s_base),2) AS Sabit,
-              round(avg(value),2) AS `Eşik` FROM (
+              round(avg(value),2) AS `Yöntem` FROM (
               SELECT r.scenario,r.{field} AS value,b.{field} AS wait_s_base
-              FROM (SELECT * FROM traffic.comparison WHERE {pairs} AND controller='threshold') r
+              FROM (SELECT * FROM traffic.comparison WHERE {pairs} AND controller={selected}) r
               INNER JOIN traffic.results b ON r.experiment=b.experiment AND r.conditions=b.conditions
               AND r.scenario=b.scenario AND r.seed=b.seed WHERE b.controller='fixed')
-              GROUP BY scenario ORDER BY scenario""",(8*i,3,8,7),"barchart",desc="Sadece eşleşen çiftler. Yöntem filtresi alttaki tekil sonuçlara uygulanır.")
+              GROUP BY scenario ORDER BY scenario""",(8*i,3,8,7),"barchart",desc="Sabit ile seçilen yöntemin eşleşmiş sonuçları. Tümü ve Sabit seçimlerinde Eşik referansı gösterilir.")
     panel(b,"Sabit yönteme göre fark   /   eşleşen çiftler  ·  %",f"""SELECT experiment AS Deney,scenario AS Senaryo,
         seed AS Tohum,{METHOD} AS Yöntem,round(wait_pct,2) AS Bekleme,round(duration_pct,2) AS Seyahat,
         round(queue_pct,2) AS Kuyruk,round(flow_pct,2) AS Akış,round(co2_pct,2) AS CO₂
-        FROM traffic.comparison WHERE {pairs} ORDER BY scenario,seed""",(0,10,24,8),widths={"Deney":164},
+        FROM traffic.comparison WHERE {pairs} AND (${{method:sqlstring}} IN ('Tümü','Sabit') OR controller={selected}) ORDER BY scenario,seed""",(0,10,24,8),widths={"Deney":164},
         desc="100 × (yöntem − sabit) / sabit. Akışta artış, diğer ölçümlerde azalma olumlu. Sıfır referans tanımsızdır.")
     for field in ("Bekleme","Seyahat","Kuyruk","Akış","CO₂"):
         negative,positive = (RED,GREEN) if field=="Akış" else (GREEN,RED)

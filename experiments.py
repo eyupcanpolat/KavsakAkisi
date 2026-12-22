@@ -12,11 +12,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from metrics import junction_metrics, read_junctions, throughput
-from pilot import FIXED, ROOT, SUMO_DIR, run
+from pilot import LEARNED, FIXED, ROOT, SUMO_DIR, run
 from report import write_report, paired_report
 from scenario import new_folder, prepare_scenario, replay
 
 SCENARIOS = {p.stem: p for p in sorted((ROOT / "config/scenarios").glob("*.json"))}
+PAIRS = tuple("fixed-"+m for m in LEARNED)
 KEYS = ["scenario", "seed", "control"]
 
 
@@ -106,21 +107,21 @@ def breakdown(folder, config, key, boundaries):
 def batch(scenarios, seeds, control=FIXED, outputs=ROOT / "outputs", model=None):
     if control == "both":
         return paired(scenarios, seeds, outputs)
-    if control in ("madqn","fixed-madqn") and (not model or not Path(model).is_file()):
-        raise FileNotFoundError("MADQN için --model gerekli")
-    if control == "fixed-madqn":
+    if control in (*LEARNED,*PAIRS) and (not model or not Path(model).is_file()):
+        raise FileNotFoundError("Öğrenilmiş politika için --model gerekli")
+    if control in PAIRS:
         target = new_folder(outputs/"experiments")
         base = json.loads((ROOT/"config/pilot.json").read_text())
         runs = []
         for seed in seeds:
             for name in scenarios:
-                runs.extend(pair_job((name,seed,target,base), model))
+                runs.extend(pair_job((name,seed,target,base), model,control.split("-")[1]))
                 write_csv(target/"runs.csv",runs,KEYS+["status","error"])
                 (target/"manifest.json").write_text(json.dumps(dict(scenarios=scenarios,seeds=seeds,
                     base=base,runs=runs,control=control,step_s=1),indent=2),encoding="utf8")
                 paired_report(target,runs)
         return target, all(r["status"]=="ok" for r in runs)
-    if control not in (FIXED,"threshold","madqn"):
+    if control not in (FIXED,"threshold",*LEARNED):
         raise ValueError("Desteklenmeyen kontrol yöntemi.")
     base = json.loads((ROOT / "config/pilot.json").read_text(encoding="utf-8"))
     target = new_folder(outputs / "experiments")
@@ -158,7 +159,7 @@ def batch(scenarios, seeds, control=FIXED, outputs=ROOT / "outputs", model=None)
                              config_sha256=digest(folder / "config.json"),
                              routes_sha256=digest(folder / config["routes"]))
                 with (folder / "run.log").open("w", encoding="utf-8") as log, contextlib.redirect_stdout(log):
-                    if control == "madqn":
+                    if control in LEARNED:
                         run(config, folder, control=control, scenario=name, model=model)
                         policy = json.loads((folder/"policy.json").read_text())
                         entry.update(model_sha256=policy["model_sha256"], changes=policy["changes"])
@@ -199,11 +200,11 @@ def control_metrics(folder):
     return {k:data[k] for k in ("decisions","requests","changes","timeouts","elapsed_s","rejected")}
 
 
-def pair_job(args, model=None):
+def pair_job(args, model=None, learned="madqn"):
     name, seed, target, base = args
     pair = []
     source = None
-    for method in (FIXED,"madqn" if model else "threshold"):
+    for method in (FIXED,learned if model else "threshold"):
         entry = dict(scenario=name, seed=seed, control=method, status="failed")
         try:
             if method == FIXED:
@@ -229,7 +230,7 @@ def pair_job(args, model=None):
                     run(config,folder,control=method,scenario=name,kafka=True)
             entry.update(json.loads((folder/"summary.json").read_text()))
             entry.update(control_metrics(folder) if method=="threshold" else {"changes":0})
-            if method=="madqn":
+            if method in LEARNED:
                 policy = json.loads((folder/"policy.json").read_text())
                 entry.update(model_sha256=policy["model_sha256"], changes=policy["changes"])
             entry["status"]="ok"
@@ -272,12 +273,14 @@ def complete_pairs(target, scenarios, seeds, base, runs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenarios", nargs="+", choices=SCENARIOS, default=["S1", "S2", "S3"])
-    parser.add_argument("--seeds", nargs="+", type=int, default=[101, 202, 303])
-    parser.add_argument("--control", choices=[FIXED,"threshold","both","madqn","fixed-madqn"], default=FIXED)
+    parser.add_argument("--seeds", nargs="+", type=int, default=None)
+    parser.add_argument("--control", choices=[FIXED,"threshold","both",*LEARNED,*PAIRS], default=FIXED)
     parser.add_argument("--model", type=Path)
     args = parser.parse_args()
-    if args.control in ("madqn","fixed-madqn") and (not args.model or not args.model.is_file()):
-        parser.error("MADQN için --model ile mevcut bir checkpoint belirtin.")
+    if args.seeds is None:
+        args.seeds = [511,512] if args.control in ("qmix","mappo","fixed-qmix","fixed-mappo") else [101,202,303]
+    if args.control in (*LEARNED,*PAIRS) and (not args.model or not args.model.is_file()):
+        parser.error("Öğrenilmiş politika için --model ile mevcut bir checkpoint belirtin.")
     if any(not 0 <= s <= 2147483647 for s in args.seeds):
         parser.error("Tohum 0 ile 2147483647 arasında olmalı.")
     path, ok = batch(list(dict.fromkeys(args.scenarios)), list(dict.fromkeys(args.seeds)), args.control, model=args.model)
