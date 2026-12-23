@@ -8,19 +8,23 @@ from unittest.mock import Mock, patch
 @unittest.skipUnless(importlib.util.find_spec("torch"), "PyTorch gerekli")
 class FinalExperimentTests(unittest.TestCase):
     def test_protocol_migrates_only_known_clock_fix(self):
-        from rl.final_experiment import PRE_CLOCK_FIX, record_protocol
+        from rl.final_experiment import PRE_CLOCK_FIX, PRE_VIEWER, record_protocol
         from rl.validation import read, store
 
         with TemporaryDirectory() as temp:
             path = Path(temp) / "reproducibility.json"
-            baseline = {"files": PRE_CLOCK_FIX | {"rl/train.py":"same"}, "seeds":[101, 202, 303]}
-            protocol = dict(baseline, files=dict.fromkeys(PRE_CLOCK_FIX, "updated") | {"rl/train.py":"same"})
+            baseline = {"files": PRE_VIEWER | PRE_CLOCK_FIX | {"rl/train.py":"same"}, "seeds":[101, 202, 303]}
+            protocol = dict(baseline, files=dict.fromkeys(PRE_VIEWER | PRE_CLOCK_FIX, "updated") | {"rl/train.py":"same"})
             store(path, baseline)
             with self.assertRaises(ValueError):
                 record_protocol(path, dict(protocol, seeds=[101]))
             self.assertEqual(read(path), baseline)
             updated = record_protocol(path, protocol)
             self.assertEqual(updated["compatible_revisions"][0]["previous_files"], PRE_CLOCK_FIX)
+            self.assertEqual(updated["compatible_revisions"][1]["previous_files"], PRE_VIEWER)
+            self.assertEqual(record_protocol(path, protocol), updated)
+            store(path, dict(protocol, files=protocol["files"] | PRE_VIEWER,
+                             compatible_revisions=updated["compatible_revisions"][:1]))
             self.assertEqual(record_protocol(path, protocol), updated)
             with self.assertRaises(ValueError):
                 record_protocol(path, dict(protocol, files=protocol["files"] | {"rl/train.py":"changed"}))

@@ -9,7 +9,7 @@ from rl.dqn import load, torch
 from rl.env import Corridor
 
 
-def evaluate(config, folder, model, gui=False, rate=None, device="cpu", algorithm="madqn"):
+def evaluate(config, folder, model, gui=False, rate=None, device="cpu", algorithm="madqn", *, viewer=None):
     torch.set_num_threads(1)
     if algorithm == "madqn":
         data, team = load(model, device, inference=True)
@@ -23,7 +23,7 @@ def evaluate(config, folder, model, gui=False, rate=None, device="cpu", algorith
         def decide(j,x,m):
             return local.decide(j,x,m)[0]
     with closing(Corridor(data["config"]["reward"])) as env:
-        obs, info = env.reset(config, folder, gui, rate)
+        obs, info = env.reset(config, folder, gui, rate, viewer=viewer)
         while True:
             actions = {j:decide(j,obs[j],info["masks"][j]) for j in env.agents}
             obs, _, terminated, truncated, info = env.step(actions)

@@ -1,0 +1,91 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #e9f2fc;
+  background: #0c1422;
+  --line: #2b3c50;
+  --muted: #aabbd0;
+  --accent: #81dfc0;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, select { font: inherit; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+#viewer { height: 100dvh; min-height: 390px; display: grid; grid-template-rows: 68px minmax(0,1fr) 46px; }
+.top, .bottom { display: flex; align-items: center; gap: 24px; padding: 0 26px; z-index: 2; background: #101a2a; }
+.top { border-bottom: 1px solid var(--line); }
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid #4e837d; color: #9bf0d2; background: #1b3e3d; font-size: 26px; }
+h1 { margin: 0; font-size: 1.29rem; letter-spacing: -.035em; }
+h1 span { color: #b1d8d4; }
+.run { display: flex; align-items: center; gap: 11px; border-left: 1px solid var(--line); padding-left: 24px; }
+.run span { background: #21334c; color: #c1dcff; padding: 4px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; }
+.run strong { white-space: nowrap; font-size: .94rem; }
+.time { margin-left: auto; display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
+.time span, .health, .bottom { font-size: .79rem; color: var(--muted); }
+.time strong, #fps, td, .totals strong { font-variant-numeric: tabular-nums; }
+.time strong { font-size: 1rem; min-width: 4.1em; }
+.health { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+#connection { padding: 5px 9px; border: 1px solid var(--line); border-radius: 7px; }
+#connection::before, .source i { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f3bd75; margin-right: 7px; }
+#connection[data-state="live"] { color: #b8f4de; border-color: #3a6a61; }
+#connection[data-state="live"]::before, .source i { background: var(--accent); }
+#connection[data-state="disconnected"]::before, #connection[data-state="unavailable"]::before { background: #ff9381; }
+#fps { display: inline-block; min-width: 48px; text-align: right; }
+#viewport { position: relative; overflow: hidden; isolation: isolate; background: #15233c; }
+#map, #map canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#map canvas { touch-action: none; outline: 0; }
+.location, .telemetry, .cameras, #notice { position: absolute; z-index: 1; }
+.location { top: 25px; left: 26px; display: grid; gap: 4px; text-shadow: 0 2px 8px #071123; pointer-events: none; }
+.location span { color: #c0d5e9; font-size: .71rem; letter-spacing: .17em; font-weight: 650; }
+.location strong { font-size: clamp(1.22rem,2vw,1.75rem); font-weight: 650; letter-spacing: -.035em; }
+.telemetry { top: 24px; right: 25px; min-width: 248px; padding: 15px 16px 12px; border: 1px solid #45566c; border-radius: 13px; background: #111e30ed; box-shadow: 0 12px 26px #070e19a0; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 13px; }
+.totals > div + div { border-left: 1px solid var(--line); padding-left: 15px; }
+.totals span { display: block; color: var(--muted); font-size: .74rem; }
+.totals strong { font-size: 1.8rem; line-height: 1.22; font-weight: 650; }
+.totals small { margin-left: 4px; color: var(--muted); font-size: .63rem; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: .77rem; }
+th { font-weight: 600; }
+thead th { color: var(--muted); font-size: .67rem; text-align: left; }
+th, td { padding: 7px 4px; border-top: 1px solid var(--line); }
+th:first-child { text-align: left; padding-left: 0; }
+td:last-child { color: #b8e7d8; }
+#closure { margin: 5px 0 0; padding: 8px; border-radius: 5px; color: #ffe0af; background: #553829; font-size: .73rem; }
+.point { position: absolute; z-index: 0; display: grid; place-items: center; min-width: 30px; height: 24px; border: 1px solid #8bc7c3; border-radius: 6px; background: #132c41ea; color: #b5f6e3; font-size: .71rem; font-weight: 700; transform: translate(-50%,-50%); pointer-events: none; }
+.cameras { bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border: 1px solid #45566c; background: #111e30f2; border-radius: 12px; box-shadow: 0 8px 22px #07122088; white-space: nowrap; }
+button { border: 1px solid transparent; color: #edf3fc; background: transparent; border-radius: 7px; padding: 8px 12px; cursor: pointer; font-size: .82rem; }
+button:hover { background: #2a3e55; }
+button[aria-pressed="true"] { color: #c4f7e8; border-color: #456d65; background: #244740; }
+.separator { height: 18px; width: 1px; background: var(--line); margin: 0 2px; }
+#notice { margin: 0; top: 56%; left: 50%; transform: translate(-50%,-50%); width: max-content; max-width: 80%; padding: 12px 18px; text-align: center; border: 1px solid #5b6c82; border-radius: 9px; background: #142338f5; }
+.bottom { border-top: 1px solid var(--line); gap: 18px; }
+.bottom nav { margin-left: auto; display: flex; gap: 15px; }
+.source span { margin: 0 3px; }
+a { color: #c5dcf5; text-decoration: none; }
+a:hover { text-decoration: underline; }
+select { margin-left: 3px; background: #1e2c40; color: #e9f2fc; padding: 4px 6px; border-radius: 6px; border: 1px solid #40536b; }
+:focus-visible { outline: 2px solid #81dfc0; outline-offset: 2px; }
+@media (max-width: 800px) {
+  .top, .bottom { gap: 12px; padding: 0 12px; }
+  .run { padding-left: 10px; gap: 6px; }
+  .time span, .source, #fullscreen span { display: none; }
+  .bottom nav { margin-left: 0; margin-right: auto; gap: 9px; }
+  .location { left: 13px; top: 13px; }
+  .telemetry { right: 12px; top: 12px; min-width: 188px; padding: 10px; }
+}
+@media (max-width: 540px) {
+  #viewer { grid-template-rows: 62px minmax(0,1fr) 43px; }
+  .top { flex-wrap: wrap; justify-content: space-between; align-content: center; gap: 3px 8px; }
+  .brand-mark { width: 25px; height: 25px; font-size: 18px; }
+  .brand { gap: 6px; }
+  h1 { font-size: 1rem; }
+  .time { margin-left: 0; }
+  .location strong { font-size: .95rem; }
+  .location span { letter-spacing: .05em; font-size: .61rem; }
+  .telemetry { min-width: 151px; }
+  .totals { gap: 7px; }
+  .totals > div + div { padding-left: 6px; }
+  .totals strong { font-size: 1.25rem; }
+  .cameras button { padding: 7px 8px; }
+}

@@ -12,6 +12,8 @@ Berlin Rudower Chaussee üzerindeki üç bağlantılı kavşakta sabit zamanlı 
 
 [Nihai eğitim, model seçimi ve 45 koşuluk deney](docs/final-experiment.md)
 
+[Canlı 3B trafik izleyicisi](docs/viewer3d.md) · `python -m viewer3d --scenario S1 --control fixed`
+
 İlk kurulum için Windows x64 üzerinde Python 3.11 yükleyip proje klasöründe aşağıdaki komutları çalıştırın. Deneyler Python 3.11.9 ile sınandı.
 
 ```bash

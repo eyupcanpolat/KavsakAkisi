@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>KavşakAkışı · Canlı 3B</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="viewer">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><h1>Kavşak<span>Akışı</span></h1></div>
+      <div class="run"><span id="scenario">—</span><strong id="method">—</strong></div>
+      <div class="time"><span>Simülasyon</span><strong id="time">—</strong></div>
+      <div class="health"><span id="connection" role="status">Bağlanıyor</span><span id="fps" aria-label="Saniyedeki kare">— FPS</span></div>
+    </header>
+    <section id="viewport" aria-label="Canlı üç boyutlu trafik sahnesi">
+      <div id="map" aria-hidden="true"></div>
+      <div class="location"><span>BERLİN · ADLERSHOF</span><strong>Rudower Chaussee</strong></div>
+      <aside class="telemetry" aria-label="Canlı trafik ölçümleri">
+        <div class="totals">
+          <div><span>Aktif araç</span><strong id="vehicles">—</strong></div>
+          <div><span>Ortalama hız</span><strong id="speed">—</strong><small>km/sa</small></div>
+        </div>
+        <table>
+          <thead><tr><th>Kavşak</th><th>Kuyruk</th><th>Sinyal planı</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">K1</th><td id="K1-queue">—</td><td id="K1-plan">—</td></tr>
+            <tr><th scope="row">K2</th><td id="K2-queue">—</td><td id="K2-plan">—</td></tr>
+            <tr><th scope="row">K3</th><td id="K3-queue">—</td><td id="K3-plan">—</td></tr>
+          </tbody>
+        </table>
+        <p id="closure" hidden></p>
+      </aside>
+      <p id="notice" role="status" hidden></p>
+      <nav class="cameras" aria-label="Kamera">
+        <button data-view="overview" aria-pressed="true">Koridor</button>
+        <button data-view="K1" aria-pressed="false">K1</button>
+        <button data-view="K2" aria-pressed="false">K2</button>
+        <button data-view="K3" aria-pressed="false">K3</button>
+        <span class="separator"></span>
+        <button id="reset" title="Kamerayı sıfırla">Sıfırla</button>
+        <button id="fullscreen" title="Tam ekran">⛶ <span>Tam ekran</span></button>
+      </nav>
+    </section>
+    <footer class="bottom">
+      <div class="source"><i></i> SUMO / TraCI <span>·</span> Sürükle: döndür <span>·</span> Tekerlek: yakınlaştır
+        <span>·</span> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+      </div>
+      <nav aria-label="Grafana panoları">
+        <a href="http://localhost:3301/d/ka-live" target="_blank" rel="noopener">Canlı trafik ↗</a>
+        <a href="http://localhost:3301/d/ka-compare" target="_blank" rel="noopener">Deneyler ↗</a>
+        <a href="http://localhost:3301/d/ka-system" target="_blank" rel="noopener">Sistem ↗</a>
+      </nav>
+      <label for="quality">Grafik <select id="quality"><option value="low">Düşük</option><option value="medium" selected>Orta</option></select></label>
+    </footer>
+  </main>
+</body>
+</html>

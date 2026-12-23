@@ -34,6 +34,12 @@ PRE_CLOCK_FIX = {
     "control/controller.py": "78510e7014ed579a55e5754b0a87b700ee70e4714bf33821db582b57bf05f71d",
     "rl/final_experiment.py": "1630778016eecfa62d318b98307b135fc781c14f5122b2fcacd03b9b817f2efe",
 }
+PRE_VIEWER = {
+    "pilot.py": "53d513cbf6b668a196a319dc05cc4676ed4d157e132112c1e6d0ae3627fa0e09",
+    "rl/env.py": "de9ff360222d826ccff3467a16625d859cb0d5e4db8a11cf943278d13ef20a19",
+    "rl/evaluate.py": "06c210d4af12075925d5b74b0206901ffa57234e95746b3483e1192c1109e38e",
+    "rl/final_experiment.py": "c9f875ace8d7e8d38ff9b675680b29aef424f71d9a9630e746d4e2717b40f8e7",
+}
 
 
 def training_configs(seeds):
@@ -364,11 +370,17 @@ def record_protocol(path, protocol):
         revisions = previous.pop("compatible_revisions", [])
         if previous == protocol:
             return dict(protocol, compatible_revisions=revisions) if revisions else protocol
-        before_fix = dict(protocol, files=protocol["files"] | PRE_CLOCK_FIX)
-        if previous != before_fix or revisions:
+        clock = dict(reason="threshold_receiver_monotonic_deadline", previous_files=PRE_CLOCK_FIX)
+        viewer = dict(reason="optional_read_only_3d_viewer", previous_files=PRE_VIEWER)
+        before_viewer = dict(protocol, files=protocol["files"] | PRE_VIEWER)
+        before_fix = dict(protocol, files=before_viewer["files"] | PRE_CLOCK_FIX)
+        if previous == before_viewer and revisions == [clock]:
+            revisions = [clock, viewer]
+        elif previous == before_fix and not revisions:
+            revisions = [clock, viewer]
+        else:
             raise ValueError("Deney protokolü değişmiş. Yeni bir deney kimliği kullanın.")
-        protocol = dict(protocol, compatible_revisions=[
-            dict(reason="threshold_receiver_monotonic_deadline", previous_files=PRE_CLOCK_FIX)])
+        protocol = dict(protocol, compatible_revisions=revisions)
     store(path, protocol)
     return protocol
 

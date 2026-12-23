@@ -107,7 +107,7 @@ class Corridor:
                 raise ValueError(f"{j} eksik giriş")
             self.groups[j] = groups
 
-    def reset(self, config, folder, gui=False, rate=None):
+    def reset(self, config, folder, gui=False, rate=None, *, viewer=None):
         self.close()
         self.gui = gui
         self.folder = Path(folder)
@@ -131,7 +131,7 @@ class Corridor:
         try:
             if gui:
                 traci.gui.setBoundary(traci.gui.getIDList()[0], *config["view_bounds"])
-            self.loop = pilot.simulation(config, self.folder/"junctions.csv", gui, rate=rate, learning=self)
+            self.loop = pilot.simulation(config, self.folder/"junctions.csv", gui, rate=rate, learning=self, viewer=viewer)
             self.second = next(self.loop)
             self.done = False
             return self.observation(), self.info()

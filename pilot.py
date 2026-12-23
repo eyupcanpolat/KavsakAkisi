@@ -69,7 +69,7 @@ def observe(*args, **kwargs):
 
 
 def simulation(config, output, gui=False, stream=None, rate=None, on_window=None, controller=None,
-               learning=None):
+               learning=None, viewer=None):
     signals = config["signals"]
     lanes = {}
     for name, signal in signals.items():
@@ -123,6 +123,7 @@ def simulation(config, output, gui=False, stream=None, rate=None, on_window=None
             departed += traci.simulation.getDepartedNumber()
             teleports += traci.simulation.getStartingTeleportNumber()
             queues = []
+            junctions = {} if viewer else None
             for name, signal in signals.items():
                 record_lanes(lane_rows, second, name, lanes[name], previous)
                 cars, halted, speed, waiting, occupancy = measure(lanes[name])
@@ -130,14 +131,20 @@ def simulation(config, output, gui=False, stream=None, rate=None, on_window=None
                     trace.setdefault(name, second)
                 plan = traci.trafficlight.getProgram(signal)
                 phase = traci.trafficlight.getPhase(signal)
+                if viewer or stream:
+                    state = traci.trafficlight.getRedYellowGreenState(signal)
+                if viewer:
+                    junctions[name] = dict(plan=plan, phase=phase, state=state, queue=halted)
                 rows.writerow([second, name, plan, phase, len(cars), halted,
                                signal, speed, waiting, occupancy])
                 if stream:
                     stream.publish(second, name, signal, plan, phase,
-                                   traci.trafficlight.getRedYellowGreenState(signal),
+                                   state,
                                    (cars, halted, speed, waiting, occupancy), lanes[name],
                                    bool(closure and closure.active))
                 queues.append(f"{name}: {halted}")
+            if viewer:
+                viewer.capture(second, junctions, closure.lane if closure and closure.active else None)
             if learning:
                 learning.sample(second)
                 if second % 90 == 0 and second < config["seconds"]:
@@ -175,12 +182,13 @@ def sumo_command(config, folder, gui, rate):
     return command
 
 
-def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED, model=None):
+def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_window=None, control=FIXED, model=None,
+        viewer=None):
     if control in LEARNED:
         if kafka or on_window:
             raise ValueError("Öğrenilmiş politika doğrudan TraCI ile çalışır. Kafka seçeneğini kaldırın.")
         from rl.evaluate import evaluate
-        return evaluate(config, folder, model, gui, rate, algorithm=control)
+        return evaluate(config, folder, model, gui, rate, algorithm=control, viewer=viewer)
     if control not in (FIXED,"threshold"):
         raise ValueError(control)
     run_start = time.monotonic()
@@ -204,7 +212,7 @@ def run(config, folder, gui=False, *, kafka=False, scenario=None, rate=None, on_
             error = None
             try:
                 trace, arrived, departed, teleports = observe(
-                    config, folder / "junctions.csv", gui, stream, rate, on_window, controller)
+                    config, folder / "junctions.csv", gui, stream, rate, on_window, controller, viewer=viewer)
             except BaseException as exc:
                 error = repr(exc)
                 raise
