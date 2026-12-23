@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="1355" viewBox="0 0 840 1355">
+<rect width="100%" height="100%" fill="white"/>
+<rect x="85" y="14" width="14" height="14" fill="#73B8FF"/><text x="105" y="27">Fixed-Time</text>
+<rect x="230" y="14" width="14" height="14" fill="#53D9A1"/><text x="250" y="27">Threshold</text>
+<rect x="375" y="14" width="14" height="14" fill="#AC9BFF"/><text x="395" y="27">MADQN</text>
+<rect x="520" y="14" width="14" height="14" fill="#FFBE55"/><text x="540" y="27">QMIX</text>
+<rect x="665" y="14" width="14" height="14" fill="#FF717B"/><text x="685" y="27">MAPPO</text>
+<text x="86" y="63">Bekleme (sn/araç)</text><text x="12" y="83">73.97</text><text x="62" y="182">0</text><path d="M80 78v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="202">S1</text>
+<rect x="122" y="94.38" width="23" height="83.62" fill="#73B8FF"><title>Fixed-Time S1, ort. 61.860, n=3</title></rect>
+<path d="M130 92.53h6m-3 0V96.22m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="106.84" width="23" height="71.16" fill="#53D9A1"><title>Threshold S1, ort. 52.643, n=3</title></rect>
+<path d="M159 105.92h6m-3 0V107.75m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="108.93" width="23" height="69.07" fill="#AC9BFF"><title>MADQN S1, ort. 51.092, n=3</title></rect>
+<path d="M188 105.64h6m-3 0V112.23m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="107.70" width="23" height="70.30" fill="#FFBE55"><title>QMIX S1, ort. 52.005, n=3</title></rect>
+<path d="M217 104.32h6m-3 0V111.08m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="108.21" width="23" height="69.79" fill="#FF717B"><title>MAPPO S1, ort. 51.627, n=3</title></rect>
+<path d="M246 105.27h6m-3 0V111.15m-3 0h6" stroke="#172d40"/>
+<text x="416" y="202">S2</text>
+<rect x="348" y="80.63" width="23" height="97.37" fill="#73B8FF"><title>Fixed-Time S2, ort. 72.027, n=3</title></rect>
+<path d="M356 78.00h6m-3 0V83.26m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="95.59" width="23" height="82.41" fill="#53D9A1"><title>Threshold S2, ort. 60.960, n=3</title></rect>
+<path d="M385 93.18h6m-3 0V98.01m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="94.55" width="23" height="83.45" fill="#AC9BFF"><title>MADQN S2, ort. 61.728, n=3</title></rect>
+<path d="M414 88.67h6m-3 0V100.44m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="97.69" width="23" height="80.31" fill="#FFBE55"><title>QMIX S2, ort. 59.406, n=3</title></rect>
+<path d="M443 95.31h6m-3 0V100.08m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="93.63" width="23" height="84.37" fill="#FF717B"><title>MAPPO S2, ort. 62.409, n=3</title></rect>
+<path d="M472 90.12h6m-3 0V97.14m-3 0h6" stroke="#172d40"/>
+<text x="642" y="202">S3</text>
+<rect x="574" y="91.04" width="23" height="86.96" fill="#73B8FF"><title>Fixed-Time S3, ort. 64.327, n=3</title></rect>
+<path d="M582 89.50h6m-3 0V92.59m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="102.11" width="23" height="75.89" fill="#53D9A1"><title>Threshold S3, ort. 56.137, n=3</title></rect>
+<path d="M611 99.18h6m-3 0V105.04m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="105.65" width="23" height="72.35" fill="#AC9BFF"><title>MADQN S3, ort. 53.520, n=3</title></rect>
+<path d="M640 103.23h6m-3 0V108.07m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="104.72" width="23" height="73.28" fill="#FFBE55"><title>QMIX S3, ort. 54.205, n=3</title></rect>
+<path d="M669 103.33h6m-3 0V106.12m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="103.78" width="23" height="74.22" fill="#FF717B"><title>MAPPO S3, ort. 54.900, n=3</title></rect>
+<path d="M698 101.08h6m-3 0V106.49m-3 0h6" stroke="#172d40"/>
+<text x="86" y="224">P95 bekleme (sn)</text><text x="12" y="244">130.24</text><text x="62" y="343">0</text><path d="M80 239v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="363">S1</text>
+<rect x="122" y="255.06" width="23" height="83.94" fill="#73B8FF"><title>Fixed-Time S1, ort. 109.333, n=3</title></rect>
+<path d="M130 253.88h6m-3 0V256.23m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="262.73" width="23" height="76.27" fill="#53D9A1"><title>Threshold S1, ort. 99.333, n=3</title></rect>
+<path d="M159 260.04h6m-3 0V265.43m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="265.29" width="23" height="73.71" fill="#AC9BFF"><title>MADQN S1, ort. 96.000, n=3</title></rect>
+<path d="M188 262.63h6m-3 0V267.95m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="263.76" width="23" height="75.24" fill="#FFBE55"><title>QMIX S1, ort. 98.000, n=3</title></rect>
+<path d="M217 261.73h6m-3 0V265.79m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="263.76" width="23" height="75.24" fill="#FF717B"><title>MAPPO S1, ort. 98.000, n=3</title></rect>
+<path d="M246 261.73h6m-3 0V265.79m-3 0h6" stroke="#172d40"/>
+<text x="416" y="363">S2</text>
+<rect x="348" y="243.79" width="23" height="95.21" fill="#73B8FF"><title>Fixed-Time S2, ort. 124.000, n=3</title></rect>
+<path d="M356 239.00h6m-3 0V248.59m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="257.10" width="23" height="81.90" fill="#53D9A1"><title>Threshold S2, ort. 106.667, n=3</title></rect>
+<path d="M385 254.41h6m-3 0V259.80m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="255.31" width="23" height="83.69" fill="#AC9BFF"><title>MADQN S2, ort. 109.000, n=3</title></rect>
+<path d="M414 247.30h6m-3 0V263.33m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="258.38" width="23" height="80.62" fill="#FFBE55"><title>QMIX S2, ort. 105.000, n=3</title></rect>
+<path d="M443 256.85h6m-3 0V259.92m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="253.52" width="23" height="85.48" fill="#FF717B"><title>MAPPO S2, ort. 111.333, n=3</title></rect>
+<path d="M472 247.76h6m-3 0V259.28m-3 0h6" stroke="#172d40"/>
+<text x="642" y="363">S3</text>
+<rect x="574" y="250.19" width="23" height="88.81" fill="#73B8FF"><title>Fixed-Time S3, ort. 115.667, n=3</title></rect>
+<path d="M582 247.09h6m-3 0V253.30m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="259.66" width="23" height="79.34" fill="#53D9A1"><title>Threshold S3, ort. 103.333, n=3</title></rect>
+<path d="M611 253.13h6m-3 0V266.19m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="263.25" width="23" height="75.75" fill="#AC9BFF"><title>MADQN S3, ort. 98.667, n=3</title></rect>
+<path d="M640 260.78h6m-3 0V265.71m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="262.48" width="23" height="76.52" fill="#FFBE55"><title>QMIX S3, ort. 99.667, n=3</title></rect>
+<path d="M669 259.02h6m-3 0V265.94m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="262.22" width="23" height="76.78" fill="#FF717B"><title>MAPPO S3, ort. 100.000, n=3</title></rect>
+<path d="M698 258.87h6m-3 0V265.57m-3 0h6" stroke="#172d40"/>
+<text x="86" y="385">Yan bekleme (sn)</text><text x="12" y="405">54.76</text><text x="62" y="504">0</text><path d="M80 400v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="524">S1</text>
+<rect x="122" y="434.12" width="23" height="65.88" fill="#73B8FF"><title>Fixed-Time S1, ort. 36.072, n=3</title></rect>
+<path d="M130 428.79h6m-3 0V439.45m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="432.47" width="23" height="67.53" fill="#53D9A1"><title>Threshold S1, ort. 36.978, n=3</title></rect>
+<path d="M159 426.16h6m-3 0V438.77m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="434.32" width="23" height="65.68" fill="#AC9BFF"><title>MADQN S1, ort. 35.961, n=3</title></rect>
+<path d="M188 428.44h6m-3 0V440.21m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="432.98" width="23" height="67.02" fill="#FFBE55"><title>QMIX S1, ort. 36.700, n=3</title></rect>
+<path d="M217 426.29h6m-3 0V439.66m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="435.18" width="23" height="64.82" fill="#FF717B"><title>MAPPO S1, ort. 35.494, n=3</title></rect>
+<path d="M246 429.74h6m-3 0V440.61m-3 0h6" stroke="#172d40"/>
+<text x="416" y="524">S2</text>
+<rect x="348" y="413.38" width="23" height="86.62" fill="#73B8FF"><title>Fixed-Time S2, ort. 47.428, n=3</title></rect>
+<path d="M356 400.00h6m-3 0V426.77m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="424.72" width="23" height="75.28" fill="#53D9A1"><title>Threshold S2, ort. 41.222, n=3</title></rect>
+<path d="M385 419.22h6m-3 0V430.21m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="427.30" width="23" height="72.70" fill="#AC9BFF"><title>MADQN S2, ort. 39.806, n=3</title></rect>
+<path d="M414 421.09h6m-3 0V433.51m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="428.56" width="23" height="71.44" fill="#FFBE55"><title>QMIX S2, ort. 39.117, n=3</title></rect>
+<path d="M443 421.44h6m-3 0V435.69m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="429.23" width="23" height="70.77" fill="#FF717B"><title>MAPPO S2, ort. 38.750, n=3</title></rect>
+<path d="M472 423.13h6m-3 0V435.33m-3 0h6" stroke="#172d40"/>
+<text x="642" y="524">S3</text>
+<rect x="574" y="419.69" width="23" height="80.31" fill="#73B8FF"><title>Fixed-Time S3, ort. 43.972, n=3</title></rect>
+<path d="M582 413.92h6m-3 0V425.46m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="424.61" width="23" height="75.39" fill="#53D9A1"><title>Threshold S3, ort. 41.278, n=3</title></rect>
+<path d="M611 422.89h6m-3 0V426.34m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="430.33" width="23" height="69.67" fill="#AC9BFF"><title>MADQN S3, ort. 38.150, n=3</title></rect>
+<path d="M640 424.57h6m-3 0V436.08m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="430.82" width="23" height="69.18" fill="#FFBE55"><title>QMIX S3, ort. 37.878, n=3</title></rect>
+<path d="M669 423.50h6m-3 0V438.15m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="430.01" width="23" height="69.99" fill="#FF717B"><title>MAPPO S3, ort. 38.322, n=3</title></rect>
+<path d="M698 424.20h6m-3 0V435.83m-3 0h6" stroke="#172d40"/>
+<text x="86" y="546">Duran (araç)</text><text x="12" y="566">6.70</text><text x="62" y="665">0</text><path d="M80 561v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="685">S1</text>
+<rect x="122" y="597.12" width="23" height="63.88" fill="#73B8FF"><title>Fixed-Time S1, ort. 4.281, n=3</title></rect>
+<path d="M130 595.35h6m-3 0V598.90m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="606.18" width="23" height="54.82" fill="#53D9A1"><title>Threshold S1, ort. 3.674, n=3</title></rect>
+<path d="M159 604.10h6m-3 0V608.26m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="607.93" width="23" height="53.07" fill="#AC9BFF"><title>MADQN S1, ort. 3.557, n=3</title></rect>
+<path d="M188 604.28h6m-3 0V611.58m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="607.09" width="23" height="53.91" fill="#FFBE55"><title>QMIX S1, ort. 3.613, n=3</title></rect>
+<path d="M217 603.50h6m-3 0V610.68m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="607.28" width="23" height="53.72" fill="#FF717B"><title>MAPPO S1, ort. 3.600, n=3</title></rect>
+<path d="M246 603.91h6m-3 0V610.66m-3 0h6" stroke="#172d40"/>
+<text x="416" y="685">S2</text>
+<rect x="348" y="564.14" width="23" height="96.86" fill="#73B8FF"><title>Fixed-Time S2, ort. 6.492, n=3</title></rect>
+<path d="M356 561.00h6m-3 0V567.27m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="579.23" width="23" height="81.77" fill="#53D9A1"><title>Threshold S2, ort. 5.480, n=3</title></rect>
+<path d="M385 576.35h6m-3 0V582.11m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="577.34" width="23" height="83.66" fill="#AC9BFF"><title>MADQN S2, ort. 5.607, n=3</title></rect>
+<path d="M414 571.09h6m-3 0V583.58m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="580.69" width="23" height="80.31" fill="#FFBE55"><title>QMIX S2, ort. 5.382, n=3</title></rect>
+<path d="M443 576.58h6m-3 0V584.81m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="576.88" width="23" height="84.12" fill="#FF717B"><title>MAPPO S2, ort. 5.637, n=3</title></rect>
+<path d="M472 573.34h6m-3 0V580.43m-3 0h6" stroke="#172d40"/>
+<text x="642" y="685">S3</text>
+<rect x="574" y="594.28" width="23" height="66.72" fill="#73B8FF"><title>Fixed-Time S3, ort. 4.472, n=3</title></rect>
+<path d="M582 592.34h6m-3 0V596.22m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="602.43" width="23" height="58.57" fill="#53D9A1"><title>Threshold S3, ort. 3.925, n=3</title></rect>
+<path d="M611 599.27h6m-3 0V605.59m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="605.37" width="23" height="55.63" fill="#AC9BFF"><title>MADQN S3, ort. 3.728, n=3</title></rect>
+<path d="M640 602.44h6m-3 0V608.30m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="604.56" width="23" height="56.44" fill="#FFBE55"><title>QMIX S3, ort. 3.783, n=3</title></rect>
+<path d="M669 602.22h6m-3 0V606.90m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="603.79" width="23" height="57.21" fill="#FF717B"><title>MAPPO S3, ort. 3.834, n=3</title></rect>
+<path d="M698 600.70h6m-3 0V606.88m-3 0h6" stroke="#172d40"/>
+<text x="86" y="707">Aktif araç/sa</text><text x="12" y="727">931.52</text><text x="62" y="826">0</text><path d="M80 722v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="846">S1</text>
+<rect x="122" y="749.57" width="23" height="72.43" fill="#73B8FF"><title>Fixed-Time S1, ort. 674.667, n=3</title></rect>
+<path d="M130 748.49h6m-3 0V750.65m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="748.14" width="23" height="73.86" fill="#53D9A1"><title>Threshold S1, ort. 688.000, n=3</title></rect>
+<path d="M159 747.40h6m-3 0V748.89m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="747.86" width="23" height="74.14" fill="#AC9BFF"><title>MADQN S1, ort. 690.667, n=3</title></rect>
+<path d="M188 746.96h6m-3 0V748.75m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="748.29" width="23" height="73.71" fill="#FFBE55"><title>QMIX S1, ort. 686.667, n=3</title></rect>
+<path d="M217 747.79h6m-3 0V748.78m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="748.00" width="23" height="74.00" fill="#FF717B"><title>MAPPO S1, ort. 689.333, n=3</title></rect>
+<path d="M246 747.34h6m-3 0V748.66m-3 0h6" stroke="#172d40"/>
+<text x="416" y="846">S2</text>
+<rect x="348" y="725.38" width="23" height="96.62" fill="#73B8FF"><title>Fixed-Time S2, ort. 900.000, n=3</title></rect>
+<path d="M356 724.10h6m-3 0V726.67m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="723.52" width="23" height="98.48" fill="#53D9A1"><title>Threshold S2, ort. 917.333, n=3</title></rect>
+<path d="M385 722.28h6m-3 0V724.76m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="724.10" width="23" height="97.90" fill="#AC9BFF"><title>MADQN S2, ort. 912.000, n=3</title></rect>
+<path d="M414 722.81h6m-3 0V725.38m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="723.52" width="23" height="98.48" fill="#FFBE55"><title>QMIX S2, ort. 917.333, n=3</title></rect>
+<path d="M443 722.28h6m-3 0V724.76m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="723.38" width="23" height="98.62" fill="#FF717B"><title>MAPPO S2, ort. 918.667, n=3</title></rect>
+<path d="M472 722.00h6m-3 0V724.76m-3 0h6" stroke="#172d40"/>
+<text x="642" y="846">S3</text>
+<rect x="574" y="749.43" width="23" height="72.57" fill="#73B8FF"><title>Fixed-Time S3, ort. 676.000, n=3</title></rect>
+<path d="M582 748.29h6m-3 0V750.57m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="748.00" width="23" height="74.00" fill="#53D9A1"><title>Threshold S3, ort. 689.333, n=3</title></rect>
+<path d="M611 747.50h6m-3 0V748.50m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="747.71" width="23" height="74.29" fill="#AC9BFF"><title>MADQN S3, ort. 692.000, n=3</title></rect>
+<path d="M640 746.85h6m-3 0V748.57m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="747.71" width="23" height="74.29" fill="#FFBE55"><title>QMIX S3, ort. 692.000, n=3</title></rect>
+<path d="M669 746.97h6m-3 0V748.46m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="748.29" width="23" height="73.71" fill="#FF717B"><title>MAPPO S3, ort. 686.667, n=3</title></rect>
+<path d="M698 747.79h6m-3 0V748.78m-3 0h6" stroke="#172d40"/>
+<text x="86" y="868">CO₂ (kg)</text><text x="12" y="888">71.48</text><text x="62" y="987">0</text><path d="M80 883v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="1007">S1</text>
+<rect x="122" y="914.78" width="23" height="68.22" fill="#73B8FF"><title>Fixed-Time S1, ort. 48.763, n=3</title></rect>
+<path d="M130 914.48h6m-3 0V915.08m-3 0h6" stroke="#172d40"/>
+<rect x="151" y="920.21" width="23" height="62.79" fill="#53D9A1"><title>Threshold S1, ort. 44.885, n=3</title></rect>
+<path d="M159 919.40h6m-3 0V921.01m-3 0h6" stroke="#172d40"/>
+<rect x="180" y="920.56" width="23" height="62.44" fill="#AC9BFF"><title>MADQN S1, ort. 44.631, n=3</title></rect>
+<path d="M188 919.33h6m-3 0V921.80m-3 0h6" stroke="#172d40"/>
+<rect x="209" y="920.50" width="23" height="62.50" fill="#FFBE55"><title>QMIX S1, ort. 44.673, n=3</title></rect>
+<path d="M217 919.04h6m-3 0V921.96m-3 0h6" stroke="#172d40"/>
+<rect x="238" y="920.99" width="23" height="62.01" fill="#FF717B"><title>MAPPO S1, ort. 44.325, n=3</title></rect>
+<path d="M246 919.96h6m-3 0V922.02m-3 0h6" stroke="#172d40"/>
+<text x="416" y="1007">S2</text>
+<rect x="348" y="885.31" width="23" height="97.69" fill="#73B8FF"><title>Fixed-Time S2, ort. 69.829, n=3</title></rect>
+<path d="M356 883.00h6m-3 0V887.62m-3 0h6" stroke="#172d40"/>
+<rect x="377" y="893.40" width="23" height="89.60" fill="#53D9A1"><title>Threshold S2, ort. 64.043, n=3</title></rect>
+<path d="M385 891.38h6m-3 0V895.43m-3 0h6" stroke="#172d40"/>
+<rect x="406" y="893.21" width="23" height="89.79" fill="#AC9BFF"><title>MADQN S2, ort. 64.183, n=3</title></rect>
+<path d="M414 889.27h6m-3 0V897.15m-3 0h6" stroke="#172d40"/>
+<rect x="435" y="894.83" width="23" height="88.17" fill="#FFBE55"><title>QMIX S2, ort. 63.023, n=3</title></rect>
+<path d="M443 892.70h6m-3 0V896.96m-3 0h6" stroke="#172d40"/>
+<rect x="464" y="892.24" width="23" height="90.76" fill="#FF717B"><title>MAPPO S2, ort. 64.877, n=3</title></rect>
+<path d="M472 889.61h6m-3 0V894.87m-3 0h6" stroke="#172d40"/>
+<text x="642" y="1007">S3</text>
+<rect x="574" y="912.87" width="23" height="70.13" fill="#73B8FF"><title>Fixed-Time S3, ort. 50.127, n=3</title></rect>
+<path d="M582 911.65h6m-3 0V914.09m-3 0h6" stroke="#172d40"/>
+<rect x="603" y="917.74" width="23" height="65.26" fill="#53D9A1"><title>Threshold S3, ort. 46.646, n=3</title></rect>
+<path d="M611 915.80h6m-3 0V919.68m-3 0h6" stroke="#172d40"/>
+<rect x="632" y="918.88" width="23" height="64.12" fill="#AC9BFF"><title>MADQN S3, ort. 45.834, n=3</title></rect>
+<path d="M640 917.81h6m-3 0V919.94m-3 0h6" stroke="#172d40"/>
+<rect x="661" y="918.75" width="23" height="64.25" fill="#FFBE55"><title>QMIX S3, ort. 45.928, n=3</title></rect>
+<path d="M669 917.45h6m-3 0V920.05m-3 0h6" stroke="#172d40"/>
+<rect x="690" y="918.57" width="23" height="64.43" fill="#FF717B"><title>MAPPO S3, ort. 46.057, n=3</title></rect>
+<path d="M698 917.13h6m-3 0V920.00m-3 0h6" stroke="#172d40"/>
+<text x="86" y="1029">Tamamlanmayan</text><text x="12" y="1049">1.00</text><text x="62" y="1148">0</text><path d="M80 1044v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="1168">S1</text>
+<rect x="122" y="1144.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S1, ort. 0.000, n=3</title></rect>
+<rect x="151" y="1144.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S1, ort. 0.000, n=3</title></rect>
+<rect x="180" y="1144.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S1, ort. 0.000, n=3</title></rect>
+<rect x="209" y="1144.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S1, ort. 0.000, n=3</title></rect>
+<rect x="238" y="1144.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S1, ort. 0.000, n=3</title></rect>
+<text x="416" y="1168">S2</text>
+<rect x="348" y="1144.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S2, ort. 0.000, n=3</title></rect>
+<rect x="377" y="1144.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S2, ort. 0.000, n=3</title></rect>
+<rect x="406" y="1144.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S2, ort. 0.000, n=3</title></rect>
+<rect x="435" y="1144.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S2, ort. 0.000, n=3</title></rect>
+<rect x="464" y="1144.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S2, ort. 0.000, n=3</title></rect>
+<text x="642" y="1168">S3</text>
+<rect x="574" y="1144.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S3, ort. 0.000, n=3</title></rect>
+<rect x="603" y="1144.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S3, ort. 0.000, n=3</title></rect>
+<rect x="632" y="1144.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S3, ort. 0.000, n=3</title></rect>
+<rect x="661" y="1144.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S3, ort. 0.000, n=3</title></rect>
+<rect x="690" y="1144.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S3, ort. 0.000, n=3</title></rect>
+<text x="86" y="1190">Teleport</text><text x="12" y="1210">1.00</text><text x="62" y="1309">0</text><path d="M80 1205v100h700" fill="none" stroke="#707a82"/>
+<text x="190" y="1329">S1</text>
+<rect x="122" y="1305.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S1, ort. 0.000, n=3</title></rect>
+<rect x="151" y="1305.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S1, ort. 0.000, n=3</title></rect>
+<rect x="180" y="1305.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S1, ort. 0.000, n=3</title></rect>
+<rect x="209" y="1305.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S1, ort. 0.000, n=3</title></rect>
+<rect x="238" y="1305.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S1, ort. 0.000, n=3</title></rect>
+<text x="416" y="1329">S2</text>
+<rect x="348" y="1305.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S2, ort. 0.000, n=3</title></rect>
+<rect x="377" y="1305.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S2, ort. 0.000, n=3</title></rect>
+<rect x="406" y="1305.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S2, ort. 0.000, n=3</title></rect>
+<rect x="435" y="1305.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S2, ort. 0.000, n=3</title></rect>
+<rect x="464" y="1305.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S2, ort. 0.000, n=3</title></rect>
+<text x="642" y="1329">S3</text>
+<rect x="574" y="1305.00" width="23" height="0.00" fill="#73B8FF"><title>Fixed-Time S3, ort. 0.000, n=3</title></rect>
+<rect x="603" y="1305.00" width="23" height="0.00" fill="#53D9A1"><title>Threshold S3, ort. 0.000, n=3</title></rect>
+<rect x="632" y="1305.00" width="23" height="0.00" fill="#AC9BFF"><title>MADQN S3, ort. 0.000, n=3</title></rect>
+<rect x="661" y="1305.00" width="23" height="0.00" fill="#FFBE55"><title>QMIX S3, ort. 0.000, n=3</title></rect>
+<rect x="690" y="1305.00" width="23" height="0.00" fill="#FF717B"><title>MAPPO S3, ort. 0.000, n=3</title></rect>
+</svg>

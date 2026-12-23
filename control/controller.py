@@ -33,7 +33,7 @@ def save(folder, name, rows):
             writer.writerow({k:json.dumps(v) if isinstance(v,dict) else v for k,v in row.items()})
 
 
-def validate(d, base, plans, second, seen, now):
+def validate(d, base, plans, second, seen):
     j = d["junction_id"]
     start, end = bounds(second,base["total_steps"],CONFIG["window_seconds"])
     metric = f"{base['run_id']}:{j}:{start}:{end}"
@@ -42,19 +42,24 @@ def validate(d, base, plans, second, seen, now):
             or d["current_plan"] != plans[j] or d["requested_plan"] not in PLANS
             or d["source_metric_id"] != metric or d["decision_id"] != metric+":threshold"
             or d["source_window_start_s"] != start or d["source_window_end_s"] != second or end != second
-            or d["decision_id"] in seen or ms(d["expires_at_utc"],now) <= 0
-            or ms(d["decision_at_utc"],now) > 1000
-            or not 0 < ms(d["expires_at_utc"],d["decision_at_utc"]) <= CFG["ttl_s"]*1000+0.001
             or d["traffic_level"] not in ("LOW","MEDIUM","HIGH") or not d["reason"]):
-        raise ValueError("identity/plan/window/expiry")
+        raise ValueError("identity/plan/window")
+    if d["decision_id"] in seen:
+        raise ValueError("duplicate_decision")
+    for field in ("decision_at_utc","expires_at_utc","processed_at_utc",
+                  "first_produced_at_utc","last_produced_at_utc"):
+        if datetime.fromisoformat(d[field]).utcoffset() is None:
+            raise ValueError(f"invalid_timestamp:{field}")
+    # Both lifetime timestamps come from the decision service. The receiver's
+    # clock is independent, so boundary() enforces freshness for the live window.
+    if not 0 < ms(d["expires_at_utc"],d["decision_at_utc"]) <= CFG["ttl_s"]*1000+0.001:
+        raise ValueError("decision_lifetime")
     change = d["requested_plan"] != d["current_plan"]
     if change:
         if d["decision_type"] not in ("CHANGE_PLAN","PREVENT_STARVATION") or d["consecutive"] < CFG["consecutive"]:
             raise ValueError("invalid change")
     elif d["decision_type"] not in ("KEEP_CURRENT","WAIT_HYSTERESIS","WAIT_MIN_INTERVAL"):
         raise ValueError("invalid keep")
-    for field in ("processed_at_utc","first_produced_at_utc","last_produced_at_utc"):
-        ms(now,d[field])
 
 
 class Controller:
@@ -90,18 +95,21 @@ class Controller:
                 self.timeouts += 1
                 raise TimeoutError(f"{run}/{second} missing {sorted(waiting)}")
             msg = self.client.poll(min(remaining,0.5))
-            if msg is None:
+            if msg is None or time.monotonic() >= until:
                 continue
             if msg.error():
                 raise RuntimeError(msg.error())
             received = utc()
             try:
                 d = json.loads(msg.value())
-                if isinstance(d,dict) and d.get("run_id") != run:
+                if not isinstance(d,dict):
+                    raise ValueError("invalid_payload")
+                if d.get("run_id") != run:
                     raise ValueError("foreign_run")
-                validate(d, self.base, self.plans, second, self.seen, received)
+                validate(d, self.base, self.plans, second, self.seen)
             except (ValueError, TypeError, KeyError, OverflowError) as exc:
-                self.errors.append(dict(second=second, partition=msg.partition(), offset=msg.offset(), error=str(exc)))
+                self.errors.append(dict(second=second, partition=msg.partition(), offset=msg.offset(),
+                                        error=str(exc), received_at_utc=received))
                 continue
             j = d["junction_id"]
             waiting.remove(j)

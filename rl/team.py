@@ -15,7 +15,7 @@ from rl.env import AGENTS, PLANS, Corridor
 from rl.mappo import MAPPO
 from rl.networks import Local,vector
 from rl.qmix import QMIX
-from rl.train import demand_path, validate
+from rl.train import demand_path, snapshot, validate
 
 TYPES = dict(qmix=QMIX,mappo=MAPPO)
 
@@ -56,7 +56,8 @@ def load(path,name,device="cpu",resume=False):
     if not path or not Path(path).is_file():
         raise FileNotFoundError(f"{name.upper()} için --model ile mevcut bir checkpoint belirtin")
     d = torch.load(path,map_location="cpu",weights_only=True)
-    if d.get("format")!="team-v1" or d["config"]["algorithm"]!=name:
+    formats = ("team-v1",) if resume else ("team-v1","team-policy-v1")
+    if d.get("format") not in formats or d["config"]["algorithm"]!=name:
         raise ValueError(f"Beklenen model {name.upper()}")
     if not resume:
         # Dağıtık yürütmede yalnız aktörler veya yerel fayda ağları kurulur.
@@ -145,7 +146,7 @@ def curve(folder,rows):
     (folder/"curve.svg").write_text("\n".join(svg+["</svg>"]),encoding="utf8")
 
 
-def train(name,device,output=None,n=None,resume=None,cfg=None):
+def train(name,device,output=None,n=None,resume=None,cfg=None,*,recoverable=False):
     torch.set_num_threads(1)
     if resume:
         d,model = load(resume,name,device,True)
@@ -162,7 +163,9 @@ def train(name,device,output=None,n=None,resume=None,cfg=None):
         raise ValueError("Güncelleme için bölüm sayısı yetersiz")
     out = output or new_folder(ROOT/"outputs/rl"/name)
     out.mkdir(parents=True,exist_ok=True)
-    if any(out.iterdir()):
+    if any(out.iterdir()) and not (recoverable and
+            (not resume and not (out/"last.pt").exists() or
+             resume and resume.resolve()==(out/"last.pt").resolve())):
         raise FileExistsError("Boş bir eğitim klasörü seçin")
     (out/"config.json").write_text(json.dumps(c,indent=2))
     begin = perf_counter()
@@ -174,10 +177,13 @@ def train(name,device,output=None,n=None,resume=None,cfg=None):
                 rows = episode(model,i,Path(tmp))
         elapsed = perf_counter()-t
         history.extend(dict(r,seconds=elapsed,device=device) for r in rows)
-        if (i+1)%c["checkpoint_every"]==0:
-            save(out/f"episode_{i+1}.pt",model,history)
-        if i+1==n:
+        if recoverable or i+1==n:
             save(out/"last.pt",model,history)
+        if (i+1)%c["checkpoint_every"]==0:
+            if recoverable:
+                snapshot(out/"last.pt",out/f"episode_{i+1}.pt")
+            else:
+                save(out/f"episode_{i+1}.pt",model,history)
         with (out/"learning.csv").open("w",newline="") as f:
             writer = csv.DictWriter(f,fieldnames=list(dict.fromkeys(k for r in history for k in r)))
             writer.writeheader()

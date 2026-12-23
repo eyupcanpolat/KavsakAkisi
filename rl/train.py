@@ -31,6 +31,12 @@ def next_epsilon(c, epsilon):
     return max(c["floor"],epsilon*c["decay"])
 
 
+def snapshot(source, target):
+    temp = target.with_suffix(".tmp")
+    shutil.copyfile(source,temp)
+    temp.replace(target)
+
+
 def validate(c):
     train, validation = set(c["train"]), set(c["validation"])
     if not train or not validation or train & validation or (train | validation | {c["seed"]}) & FINAL:
@@ -116,7 +122,7 @@ def train(n, device, config=DEFAULT, resume=None, output=None):
         history.extend(dict(row, seconds=elapsed, device=device) for row in rows)
         save(out/"last.pt",c,team,i+1,epsilon,history)
         if (i+1) % c.get("checkpoint_every",10) == 0:
-            shutil.copyfile(out/"last.pt",out/f"episode_{i+1}.pt")
+            snapshot(out/"last.pt",out/f"episode_{i+1}.pt")
         with (out/"learning.csv").open("w",newline="") as f:
             writer = csv.DictWriter(f,fieldnames=history[-1])
             writer.writeheader()

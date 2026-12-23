@@ -12,7 +12,7 @@ from rl.env import Corridor
 def evaluate(config, folder, model, gui=False, rate=None, device="cpu", algorithm="madqn"):
     torch.set_num_threads(1)
     if algorithm == "madqn":
-        data, team = load(model, device)
+        data, team = load(model, device, inference=True)
         for agent in team.values():
             agent.online.eval()
         def decide(j,x,m):

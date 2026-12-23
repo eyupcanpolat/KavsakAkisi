@@ -104,13 +104,17 @@ def save(path, config, team, episode, epsilon, history):
     temp.replace(path)
 
 
-def load(path, device="cpu"):
+def load(path, device="cpu", *, inference=False):
     if not path or not Path(path).is_file():
         raise FileNotFoundError("MADQN checkpoint bulunamadı. --model yolunu denetleyin.")
     data = torch.load(path, map_location="cpu", weights_only=True)
-    if data.get("version") != 1 or set(data["agents"]) != set(AGENTS):
+    versions = (1,"madqn-policy-v1") if inference else (1,)
+    if data.get("version") not in versions or set(data["agents"]) != set(AGENTS):
         raise ValueError("Uyumsuz MADQN checkpoint")
     team = agents(data["config"], device)
     for j,a in team.items():
-        a.restore(data["agents"][j])
+        if inference:
+            a.online.load_state_dict(data["agents"][j]["online"])
+        else:
+            a.restore(data["agents"][j])
     return data, team

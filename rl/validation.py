@@ -11,7 +11,7 @@ from statistics import mean
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
-from metrics import throughput
+from metrics import mean as measured_mean, throughput
 from pilot import ROOT, SUMO_DIR
 from scenario import prepare_scenario
 from rl.ablate import ARMS
@@ -31,14 +31,18 @@ def read(path):
 
 
 def cost(row):
-    return .6*row["wait"]+.25*row["side"]+.15*row["p95"]
+    wait, side, p95 = (row[k] for k in ("wait", "side", "p95"))
+    if None in (wait, side, p95):
+        return None
+    return .6*wait+.25*side+.15*p95
 
 
 def rank(rows):
     if {(r["name"],r["seed"]) for r in rows}!=set(CASES) or len(rows)!=len(CASES):
         raise ValueError("Altı eşleşen koşu gerekli")
+    scores = list(map(cost, rows))
     return (sum(r["teleports"] for r in rows),sum(r["unfinished"] for r in rows),
-            mean(map(cost,rows)))
+            math.inf if None in scores else mean(scores))
 
 
 def trip_metrics(path,planned,active):
@@ -55,8 +59,9 @@ def trip_metrics(path,planned,active):
             side = t.get("id").removeprefix("extra.").split(".")[0] in ("newton","studio","damm")
             groups[int(side)].append(w)
     completed = sorted(groups[0]+groups[1])
-    return dict(wait=mean(completed), main=mean(groups[0]), side=mean(groups[1]),
-                p95=completed[math.ceil(.95*len(completed))-1], observed=mean(observed),
+    return dict(wait=measured_mean(completed), main=measured_mean(groups[0]), side=measured_mean(groups[1]),
+                p95=completed[math.ceil(.95*len(completed))-1] if completed else None,
+                observed=measured_mean(observed),
                 not_departed=planned-len(observed), unfinished=planned-len(completed),
                 throughput=throughput(arrivals,0,active)["veh_h"],co2=sum(emissions)/1e6,
                 observed_total=sum(observed))

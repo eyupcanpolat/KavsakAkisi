@@ -96,7 +96,8 @@ def check_csv(folder, raw, metrics, size, total):
 def latency(metrics, field):
     ms = sorted((datetime.fromisoformat(m["processed_at_utc"]) -
                  datetime.fromisoformat(m[field])).total_seconds()*1000 for m in metrics)
-    return {"mean": statistics.mean(ms), **{f"p{q}": ms[math.ceil(q*len(ms)/100)-1] for q in (50, 95, 99)}}
+    return {"mean": statistics.mean(ms), "negative": sum(x < 0 for x in ms),
+            **{f"p{q}": ms[math.ceil(q*len(ms)/100)-1] for q in (50, 95, 99)}}
 
 
 def verify(folder):
@@ -146,7 +147,9 @@ def verify(folder):
     start = (example["simulation_step"] - 1)//size*size
     for name, record in [("raw_example", example), ("metric_example", metrics["K1",start]),
                          ("verification", report)]:
-        (folder / (name+".json")).write_text(json.dumps(record, indent=2), encoding="utf-8")
+        temp = folder / (name+".tmp")
+        temp.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        temp.replace(folder / (name+".json"))
     print(folder, report, flush=True)
     assert_equal(duplicates, [], "Tekrarlar")
     return report

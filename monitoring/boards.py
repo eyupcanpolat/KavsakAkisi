@@ -16,7 +16,10 @@ GREEN = "#53D9A1"
 AMBER = "#FFBE55"
 RED = "#FF717B"
 PURPLE = "#AC9BFF"
-COLORS = {"K1":BLUE,"K2":PURPLE,"K3":"#58D2DB","Sabit":BLUE,"Eşik":GREEN,"Yöntem":GREEN,"MADQN":PURPLE,"QMIX":AMBER,"MAPPO":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}
+TABLE_COLORS = {"Sabit":BLUE,"Eşik":GREEN,"Yöntem":GREEN,"MADQN":PURPLE,"QMIX":AMBER,"MAPPO":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}
+COLORS = {"K1":BLUE,"K2":PURPLE,"K3":"#58D2DB",**TABLE_COLORS}
+METHOD_COLORS = {key:TABLE_COLORS[key] for key in ("Sabit","Eşik","MADQN","QMIX","MAPPO")}
+METHOD_COLORS["MAPPO"] = RED
 
 
 def query(sql):
@@ -69,7 +72,8 @@ def panel(b,title,sql,pos,kind="table",color=BLUE,unit="none",values=None,desc="
             overrides.append(override(field,decimals=1))
         for field,width in (widths or {}).items():
             overrides.append(override(field,**{"custom.width":width}))
-        for field,colors in (("Yöntem",{"Sabit":BLUE,"Eşik":GREEN,"Yöntem":GREEN,"MADQN":PURPLE,"QMIX":AMBER,"MAPPO":GREEN,"Spark¹":BLUE,"Uçtan uca":PURPLE}),
+        method_colors = TABLE_COLORS | METHOD_COLORS if b["uid"]=="ka-compare" else TABLE_COLORS
+        for field,colors in (("Yöntem",method_colors),
                              ("Yoğunluk",LEVELS),("Durum",STATES),("Sonuç",{"Başarılı":GREEN,"Başarısız":RED})):
             overrides.append(override(field,mappings=mapping(colors),**{"color":dict(mode="thresholds"),
                 "custom.cellOptions":dict(type="color-text")}))
@@ -78,7 +82,7 @@ def panel(b,title,sql,pos,kind="table",color=BLUE,unit="none",values=None,desc="
         options=dict(orientation="vertical",showValue="never",groupWidth=0.82,barWidth=0.94,
             stacking="none",legend=dict(showLegend=True,placement="bottom",displayMode="list"),
             tooltip=dict(mode="multi",sort="desc"),xTickLabelRotation=-35 if "simülasyon sn" in title else 0,xTickLabelMaxLength=12)
-        overrides.extend(override(k,color=dict(mode="fixed",fixedColor=v)) for k,v in COLORS.items())
+        overrides.extend(override(k,color=dict(mode="fixed",fixedColor=v)) for k,v in (COLORS | METHOD_COLORS).items())
     b["panels"].append(dict(id=len(b["panels"])+1,title=title,type=kind,description=desc,
         gridPos=dict(x=x,y=y,w=w,h=h),datasource=DS,targets=[query(sql)],options=options,
         fieldConfig=dict(defaults=defaults,overrides=overrides)))
@@ -155,9 +159,12 @@ def compare():
         variables.append(variable(k,label,f"SELECT 'Tümü' UNION ALL SELECT DISTINCT {field} FROM traffic.results ORDER BY 1","Tümü"))
         v="${"+k+":sqlstring}"
         filters.append(f"({v}='Tümü' OR {field}={v})")
+    variables.insert(0,variable("phase","Aşama","SELECT 'Nihai' UNION ALL SELECT 'Arşiv'","Nihai"))
     b=board(1,variables)
-    where=" AND ".join(filters)
-    pairs=" AND ".join(filters[:3])
+    phase = """((run_id IN (SELECT run_id FROM traffic.records FINAL WHERE kind='result'
+        AND JSONExtractString(payload,'phase')='final')) = (${phase:sqlstring}='Nihai'))"""
+    where=" AND ".join([phase,*filters])
+    pairs=" AND ".join([phase,*filters[:3]])
     selected = "transform(${method:sqlstring},['MADQN','QMIX','MAPPO'],['madqn','qmix','mappo'],'threshold')"
     for i,(label,metric) in enumerate([("Bekleme","wait_pct"),("Kuyruk","queue_pct"),("CO₂","co2_pct")]):
         panel(b,label+"   /   sabite göre ortalama",(f"""SELECT
@@ -170,13 +177,19 @@ def compare():
             dict(type="regex",options=dict(pattern=f"^({word}.*)$",result=dict(color=color,text="$1",index=n)))
             for n,(word,color) in enumerate([("İyileşme",GREEN),("Kötüleşme",RED),("Değişmedi",BLUE)])]
     for i,(title,field) in enumerate([("Bekleme  ·  sn/araç","wait_s"),("Kuyruk  ·  araç","avg_queue"),("CO₂  ·  kg","co2")]):
-        panel(b,title,f"""SELECT scenario AS Senaryo,round(avg(wait_s_base),2) AS Sabit,
-              round(avg(value),2) AS `Yöntem` FROM (
-              SELECT r.scenario,r.{field} AS value,b.{field} AS wait_s_base
-              FROM (SELECT * FROM traffic.comparison WHERE {pairs} AND controller={selected}) r
-              INNER JOIN traffic.results b ON r.experiment=b.experiment AND r.conditions=b.conditions
-              AND r.scenario=b.scenario AND r.seed=b.seed WHERE b.controller='fixed')
-              GROUP BY scenario ORDER BY scenario""",(8*i,3,8,7),"barchart",desc="Sabit ile seçilen yöntemin eşleşmiş sonuçları. Tümü ve Sabit seçimlerinde Eşik referansı gösterilir.")
+        series = ", ".join(
+            f"round(avgOrNull(if(controller='{method}',{field},NULL)),2) AS `{label}`"
+            for method,label in zip(("fixed","threshold","madqn","qmix","mappo"), METHOD_COLORS))
+        panel(b,title,f"""SELECT scenario AS Senaryo,{series}
+              FROM traffic.results WHERE {pairs} AND (
+                (controller='fixed' AND (experiment,conditions,scenario,seed) IN
+                  (SELECT experiment,conditions,scenario,seed FROM traffic.comparison WHERE {pairs}
+                   AND (${{method:sqlstring}}='Tümü' OR controller={selected})))
+                OR (controller!='fixed' AND (experiment,conditions,scenario,seed,controller) IN
+                  (SELECT experiment,conditions,scenario,seed,controller FROM traffic.comparison WHERE {pairs}
+                   AND (${{method:sqlstring}}='Tümü' OR controller={selected}))))
+              GROUP BY scenario ORDER BY scenario""",(8*i,3,8,7),"barchart",
+              desc="Sabit referans ile aynı deney, senaryo, tohum ve girdilerle eşleşen yöntemler.")
     panel(b,"Sabit yönteme göre fark   /   eşleşen çiftler  ·  %",f"""SELECT experiment AS Deney,scenario AS Senaryo,
         seed AS Tohum,{METHOD} AS Yöntem,round(wait_pct,2) AS Bekleme,round(duration_pct,2) AS Seyahat,
         round(queue_pct,2) AS Kuyruk,round(flow_pct,2) AS Akış,round(co2_pct,2) AS CO₂
@@ -194,8 +207,16 @@ def compare():
         stops AS Duruş,round(co2,2) AS `CO₂ kg` FROM traffic.results WHERE {where}
         ORDER BY experiment DESC,scenario,seed,controller""",(0,18,24,9),widths={"Deney":156})
     panel(b,"Tamamlanma ve kontrol gecikmesi",f"""SELECT experiment AS Deney,scenario AS Senaryo,seed AS Tohum,
-        {METHOD} AS Yöntem,arrived AS Varan,unfinished AS Tamamlanmayan,round(total_ms,1) AS `Karar ms`,run_id AS Koşu
-        FROM traffic.results WHERE {where} ORDER BY experiment DESC,scenario,seed,controller""",(0,27,24,8),
+        {METHOD} AS Yöntem,arrived AS Varan,unfinished AS Tamamlanmayan,teleport AS Teleport,round(total_ms,1) AS `Karar ms`,
+        nullIf(model,'') AS Model,run_id AS Koşu
+        FROM (SELECT * FROM traffic.results WHERE {where}) LEFT ANY JOIN
+            (SELECT run_id,JSONExtract(payload,'teleports','Nullable(UInt32)') AS teleport,
+                if(JSONExtractString(payload,'model_sha256')='','',
+                concat('ep',toString(JSONExtractUInt(payload,'model_episode')),' / ',
+                    toString(JSONExtractUInt(payload,'model_seed')),' / ',
+                    substring(JSONExtractString(payload,'model_sha256'),1,12))) AS model
+             FROM traffic.records FINAL WHERE kind='result') USING (run_id)
+        ORDER BY experiment DESC,scenario,seed,controller""",(0,27,24,8),
         widths={"Deney":156,"Koşu":300})
     return b
 

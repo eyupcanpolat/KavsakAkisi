@@ -66,6 +66,10 @@ class MAPPO(nn.Module):
             avg,std = adv.mean(),adv.std(unbiased=False)
             normalized = (adv-avg)/(std+1e-8)
         logs = []
+        entropy_coef = c["entropy_coef"]
+        if "entropy_decay_updates" in c:
+            progress = min(1., self.updates / c["entropy_decay_updates"])
+            entropy_coef += progress * (c["entropy_floor"] - entropy_coef)
         for _ in range(c["epochs"]):
             for i in torch.randperm(len(self.rollout),device=self.device).split(c["batch"]):
                 dist = distribution(self.local(b["obs"][i]),b["masks"][i])
@@ -73,7 +77,7 @@ class MAPPO(nn.Module):
                 actor,ratio = surrogate(logp,b["old"][i],normalized[i,None],c["clip_ratio"])
                 value_loss = (self.central(b["state"][i]).flatten()-returns[i]).square().mean()
                 entropy = dist.entropy().mean()
-                loss = actor+c["value_coef"]*value_loss-c["entropy_coef"]*entropy
+                loss = actor+c["value_coef"]*value_loss-entropy_coef*entropy
                 self.optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 g1 = gradient(self.local,c["clip"])
@@ -85,6 +89,8 @@ class MAPPO(nn.Module):
                         entropy=entropy.item(),approx_kl=((ratio-1)-(logp-b["old"][i])).mean().item(),
                         clip_fraction=((ratio-1).abs()>c["clip_ratio"]).float().mean().item(),
                         adv_mean=avg.item(),adv_std=std.item(),actor_grad=g1,critic_grad=g2))
+                    if "entropy_decay_updates" in c:
+                        logs[-1]["entropy_coef"] = entropy_coef
         return logs
 
     def memory(self):

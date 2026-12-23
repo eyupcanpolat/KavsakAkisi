@@ -101,6 +101,13 @@ def archive(root, manifest, entry, line):
     stamp = datetime.fromtimestamp((folder/"summary.json").stat().st_mtime,timezone.utc).isoformat()
     result = dict(identity,**summary,conditions=conditions,experiment=root.name,network_sha256=net,
                   config_sha256=entry["config_sha256"],routes_sha256=entry["routes_sha256"])
+    if manifest.get("phase") == "final":
+        require(entry["phase"] == "final" and line["phase"] == "final")
+        result.update(phase="final", changes=entry["changes"])
+        if entry["control"] in ("madqn","qmix","mappo"):
+            for key in ("model_sha256", "model_seed", "model_episode"):
+                require(str(entry[key]) == line[key])
+                result[key] = entry[key]
     rows.append(record("result",result,root.name,config["seconds"],stamp,
                        total_ms=statistics.mean(timings) if timings else None))
     return [dict(r,origin="archive",version=1) for r in rows]

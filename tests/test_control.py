@@ -2,6 +2,7 @@
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import traci
@@ -109,15 +110,44 @@ class ConsumerTests(unittest.TestCase):
         m = metric(0)
         d = Policy().decide(m)
         def check(row, seen=()):
-            validate(row,m,{"K1":"fixed"},10,seen,utc())
+            validate(row,m,{"K1":"fixed"},10,seen)
         check(d)
         with self.assertRaises(ValueError):
             check(d,{d["decision_id"]})
         for field,value in [("run_id","B"),("requested_plan","invalid"),("junction_id","K2"),
                             ("control_method","fixed"),("source_window_end_s",20),
-                            ("expires_at_utc",(datetime.now(timezone.utc)-timedelta(seconds=1)).isoformat())]:
+                            ("expires_at_utc",(datetime.now(timezone.utc)-timedelta(seconds=1)).isoformat()),
+                            ("decision_at_utc","2026-12-23T12:00:00")]:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check(dict(d,**{field:value}))
+
+    def test_live_window_uses_local_deadline_despite_clock_skew(self):
+        m = metric(0)
+        now = datetime.now(timezone.utc)
+        for seconds in (-60, 60):
+            with self.subTest(seconds=seconds):
+                issue = now + timedelta(seconds=seconds)
+                decision = dict(Policy().decide(m), decision_at_utc=issue.isoformat(),
+                                expires_at_utc=(issue+timedelta(seconds=CFG["ttl_s"])).isoformat())
+                foreign = dict(decision, run_id="B")
+                stream = SimpleNamespace(base=m, sent_at={"K1":0}, feedback={})
+                with patch("control.controller.Consumer"), patch("control.controller.utc", return_value=now.isoformat()):
+                    c = Controller(stream, {"K1":"id"}, None)
+                    c.client.poll.side_effect = [Mock(error=lambda: None, value=lambda d=d: json.dumps(d))
+                                                 for d in (foreign, decision)]
+                    c.boundary("A", 10)
+                self.assertEqual([r["error"] for r in c.errors], ["foreign_run"])
+                self.assertEqual([r["decision_id"] for r in c.rows], [decision["decision_id"]])
+
+    def test_message_after_monotonic_deadline_is_not_accepted(self):
+        c = Controller.__new__(Controller)
+        c.signals, c.timeouts, c.client = {"K1":"id"},0,Mock()
+        with patch.dict(CFG,timeout_s=1), patch("control.controller.time.monotonic",
+                                             side_effect=[0, .75, 1.01, 1.02]):
+            with self.assertRaisesRegex(TimeoutError, "K1"):
+                c.boundary("A", 10)
+        self.assertEqual(c.timeouts, 1)
+        c.client.poll.assert_called_once_with(.25)
 
     def test_timeout_and_broker_error(self):
         c = Controller.__new__(Controller)
