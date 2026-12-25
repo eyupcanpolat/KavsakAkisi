@@ -8,6 +8,8 @@ Berlin Rudower Chaussee üzerindeki üç bağlantılı kavşakta sabit zamanlı 
 | K2 | Groß-Berliner Damm |
 | K3 | Am Studio |
 
+[Temiz kurulum, manuel çalıştırma ve teslim içeriği](docs/teslim.md) · [Akademik final raporu (PDF)](docs/akademik-final-raporu.pdf) · [Düzenlenebilir rapor (DOCX)](docs/akademik-final-raporu.docx)
+
 ## Windows ve Git Bash
 
 [Nihai eğitim, model seçimi ve 45 koşuluk deney](docs/final-experiment.md)
